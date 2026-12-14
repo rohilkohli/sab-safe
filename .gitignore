@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*
+!data/.gitkeep
+demo/*.mp4
+demo/*.webm
+.DS_Store

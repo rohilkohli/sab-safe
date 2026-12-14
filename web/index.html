@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dukaan Suraksha - AI shop insurance prototype</title>
+<meta name="description" content="Prototype: voice-first shop insurance for Soundbox merchants. AI reads the merchant, code enforces the filed rate card, humans decide claims.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>Dukaan Suraksha <small>prototype</small></div>
+  <nav id="nav">
+    <button data-tab="journey" class="on">Merchant journey</button>
+    <button data-tab="reviewer">Claims reviewer</button>
+    <button data-tab="pilot">Pilot console</button>
+    <button data-tab="trust">Consent &amp; audit</button>
+  </nav>
+  <span class="spacer"></span>
+  <span class="badge syn" title="All merchants, settlements, photos and payments are synthetic"><span class="dot"></span>Synthetic data</span>
+  <span id="aiBadge" class="badge off"><span class="dot"></span>checking AI…</span>
+</header>
+
+<main>
+  <section id="tab-journey">
+    <div class="journey">
+      <div class="phone" id="phone">
+        <div class="phone-bar">
+          <div><div class="who" id="phoneTitle">Soundbox merchant app</div><div class="sub" id="phoneSub">Shop cover in minutes</div></div>
+          <div class="row"><button class="chip" id="speakBtn" title="Read replies aloud (browser speech)" style="margin:0">🔈 Off</button><button class="chip" id="restartBtn" style="margin:0">↺ Restart</button></div>
+        </div>
+        <div class="phone-body" id="phoneBody"></div>
+        <div class="phone-foot hide" id="phoneFoot"></div>
+      </div>
+      <aside class="hood" id="hood">
+        <h2>🔍 Under the hood</h2>
+        <div class="lead">Every step the merchant takes, and what the system did with it. Nothing here is hidden from a regulator or a reviewer.</div>
+        <div class="pipe"><span>Merchant speaks / types</span><i>→</i><span>AI reads</span><i>→</i><span class="code">code validates</span><i>→</i><span class="code">filed rate card prices</span><i>→</i><span class="code">guardrail clamps</span><i>→</i><span>human decides claims</span></div>
+        <div id="trace"><div class="empty">Pick a merchant and start. The trace fills in as you go.</div></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-reviewer" class="hide">
+    <div class="grid2">
+      <div class="panel"><h2>Claims queue</h2><div class="muted small" style="margin-bottom:10px">The AI recommends a route. A person decides.</div><div id="claimList"></div><button class="btn ghost block" id="refreshClaims" style="margin-top:6px">Refresh</button></div>
+      <div class="panel" id="claimDetail"><div class="muted">Select a claim, or file one in the Merchant journey tab.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-pilot" class="hide"><div id="pilotBody"></div></section>
+  <section id="tab-trust" class="hide"><div id="trustBody"></div></section>
+
+  <div class="foot"><b>What is real and what is simulated.</b> Real code: consent ledger, hash-chained audit log, filed-rate guardrail, risk model training and explanations, claims image checks, API. Simulated: merchants, settlement history, photos (drawn illustrations), payment, the insurer rate card (illustrative, not filed) and the data the risk model was trained on. The AI mode badge above says whether a language model or offline rules are reading the merchant. This is a hackathon prototype, not an insurance product.</div>
+</main>
+<div id="toast" class="toast hide"></div>
+<div id="caption" class="cap hide"><div></div></div>
+<script src="app.js"></script>
+</body>
+</html>
