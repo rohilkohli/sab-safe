@@ -189,6 +189,17 @@ def test_gemini_wrong_function_or_text_only_is_an_error():
         GeminiProvider("k", "m", "https://api.example.test", transport=text_only).extract("stock", "haan", "en", {})
 
 
+def test_gemini_token_cap_leaves_room_for_thinking_and_truncation_is_named():
+    # Live bug: Gemini 3 spent ~670 thinking tokens of a 700 cap and returned an empty candidate (MAX_TOKENS).
+    cap: dict = {}
+    GeminiProvider("k", "m", "https://api.example.test", transport=_gmock(cap, {"image_quality_ok": True})).observe_photo(
+        sample_bytes("fashion-corner_baseline"), "image/jpeg", {})
+    assert cap["body"]["generationConfig"]["maxOutputTokens"] >= 4096
+    cut = httpx.MockTransport(lambda r: httpx.Response(200, json={"candidates": [{"content": {}, "finishReason": "MAX_TOKENS"}]}))
+    with pytest.raises(ProviderError, match="MAX_TOKENS"):
+        GeminiProvider("k", "m", "https://api.example.test", transport=cut).extract("stock", "haan", "en", {})
+
+
 def test_factory_picks_provider_from_keys(monkeypatch):
     from app import config
     from app.ai import factory

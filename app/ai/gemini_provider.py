@@ -58,7 +58,10 @@ class GeminiProvider:
         self._client = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout, transport=transport,
                                     headers={"x-goog-api-key": api_key, "content-type": "application/json"})
 
-    def _call(self, system: str, parts: list[dict], tool: dict, max_tokens: int = 700) -> dict:
+    # Gemini 3 "thinking" tokens count against maxOutputTokens. With a small cap the model can spend the whole
+    # budget thinking and return an empty candidate (finishReason MAX_TOKENS), so the cap is generous; the
+    # structured answer itself is small and only tokens actually used are billed.
+    def _call(self, system: str, parts: list[dict], tool: dict, max_tokens: int = 4096) -> dict:
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": parts}],
                 "tools": [{"functionDeclarations": [_declaration(tool)]}],
@@ -79,7 +82,8 @@ class GeminiProvider:
                 fc = p.get("functionCall")
                 if isinstance(fc, dict) and fc.get("name") == tool["name"] and isinstance(fc.get("args"), dict):
                     return fc["args"]
-        raise ProviderError("no functionCall part")
+        reasons = [str(c.get("finishReason")) for c in candidates if isinstance(c, dict) and c.get("finishReason")]
+        raise ProviderError("no functionCall part" + (f" (finishReason {reasons[0]})" if reasons else ""))
 
     def extract(self, step: str, text: str, language: str, context: dict) -> Extraction:
         t0 = time.time()
