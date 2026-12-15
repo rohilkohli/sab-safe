@@ -30,18 +30,19 @@ Open <http://127.0.0.1:8000>, pick a merchant, start. The top-right badge always
 
 | Mode | When | What reads the merchant |
 |---|---|---|
-| **Claude (live)** | `ANTHROPIC_API_KEY` is set | Claude via the Messages API: language understanding, shop-photo reading, claim-photo second opinion |
+| **Gemini (live)** | `GEMINI_API_KEY` is set (free key from [Google AI Studio](https://aistudio.google.com/apikey)) | Gemini via the Gemini API: language understanding, shop-photo reading, claim-photo second opinion |
+| **Claude (live)** | `ANTHROPIC_API_KEY` is set (wins if both keys are set; force one with `AI_PROVIDER=gemini` or `anthropic`) | Claude via the Messages API: the same three jobs |
 | **Offline rules** | no key (or `AI_PROVIDER=offline`) | A rule-based Hinglish parser and basic image statistics. **Not AI**, and the UI says so in the badge, in each chat bubble and in the audit log. Exists so the app and tests run anywhere. |
 
 ```bash
 cp .env.example .env          # then put your key in .env (never commit it)
-export ANTHROPIC_API_KEY=...   # or set it in the shell
-./run.sh                       # badge turns green: "Claude (claude-sonnet-5-5)"
+export GEMINI_API_KEY=...      # or ANTHROPIC_API_KEY=... ; or set it in the shell
+./run.sh                       # badge turns green: "Gemini (gemini-3.8-flash)"
 ```
 
-If a model call fails (timeout, 429, 5xx, malformed output) the call falls back to offline rules for that turn and the trace shows `claude_error: ...`. Onboarding never breaks.
+If a model call fails (timeout, 429, 5xx, malformed output) the call falls back to offline rules for that turn and the trace shows `gemini_error: ...` (or `claude_error: ...`). Onboarding never breaks.
 
-> The Claude code path is covered by tests against a **mocked HTTP transport** (request shape, forced tool use, validation, fallback). It has not been exercised against the live API in this repo's CI. Run it once with your key and watch the badge and the trace.
+> The Gemini and Claude code paths are covered by tests against a **mocked HTTP transport** (request shape, forced tool use, validation, fallback). Neither has been exercised against its live API in this repo's CI. Run it once with your key and watch the badge and the trace. The Gemini free tier is rate-limited; if you see `gemini_error: http 429`, set `GEMINI_MODEL=gemini-3.5-flash-lite`.
 
 ---
 
@@ -65,7 +66,7 @@ flowchart LR
   UI --> API[FastAPI]
   subgraph AI[AI layer: proposes]
     P{Provider}
-    P -->|key set| C[Claude<br/>forced tool use]
+    P -->|key set| C[Gemini or Claude<br/>forced tool use]
     P -->|no key| O[Offline rules<br/>not AI]
   end
   API --> P
@@ -106,8 +107,8 @@ flowchart LR
 
 **Known limits**
 
-- **Live Claude path untested against the real API here** (mocked transport only). Offline mode is a rule-based parser, not AI.
-- **Offline photo reading detects no objects.** It measures image quality and a crude clutter proxy only; hazards come from what the merchant says. With a key, Claude reads the photo.
+- **Live Gemini and Claude paths untested against the real APIs here** (mocked transport only). Offline mode is a rule-based parser, not AI.
+- **Offline photo reading detects no objects.** It measures image quality and a crude clutter proxy only; hazards come from what the merchant says. With a key, the model reads the photo.
 - **Claims image checks are heuristics tuned on synthetic images.** They are screening signals, not fraud proof. In particular the "different premises" check is weak on this sample set (the drawn shops share a shelf layout), and the theft "shelves look unchanged" check is marginal on one drawn shop. Real use needs calibration on real claims photos.
 - **Perceptual hashes find re-used pictures, not edited ones.** Re-cropped or re-compressed duplicates may slip through.
 - **EXIF is often stripped** by chat apps; missing EXIF is logged but not counted against a claim.
@@ -133,7 +134,7 @@ Covers: guardrail property test (2,000 random shops, NaN/inf requests), stock mo
 
 ```bash
 python scripts/record_demo.py                          # 2-minute walkthrough -> demo/sab-safe-demo.mp4
-ANTHROPIC_API_KEY=... python scripts/record_demo.py    # the same, with the live model
+GEMINI_API_KEY=... python scripts/record_demo.py       # the same, with the live model (or ANTHROPIC_API_KEY)
 ```
 
 It starts its own server with a fresh database, drives the UI in a real browser with caption overlays, and needs `ffmpeg`. The first caption states which AI mode was recorded.
@@ -150,7 +151,7 @@ It starts its own server with a fresh database, drives the UI in a real browser 
 app/
   main.py                FastAPI routes and the onboarding state machine
   flow.py                questions and replies in Hindi / Hinglish / English
-  ai/                    provider contract + validator, Claude provider, offline rules, factory with fallback
+  ai/                    provider contract + validator, Claude and Gemini providers, offline rules, factory with fallback
   underwriting/          settlement features, stock model, rate card + guardrail, risk model, quote
   claims/                image toolkit, triage
   compliance.py          consent purposes and notice

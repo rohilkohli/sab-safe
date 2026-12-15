@@ -36,4 +36,4 @@ class OfflineProvider:
 
     def status(self) -> dict:
         return {"mode": "offline", "model": self.model, "ai_core": False,
-                "label": "OFFLINE RULES - not AI", "detail": "No ANTHROPIC_API_KEY set. Language understanding and photo reading use simple rules."}
+                "label": "OFFLINE RULES - not AI", "detail": "No ANTHROPIC_API_KEY or GEMINI_API_KEY set. Language understanding and photo reading use simple rules."}

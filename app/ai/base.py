@@ -33,15 +33,15 @@ class ProviderError(RuntimeError):
 class Extraction:
     fields: dict
     ack: str | None
-    source: str                   # "claude" | "offline_rules"
+    source: str                   # "claude" | "gemini" | "offline_rules"
     model: str
     latency_ms: int = 0
     rejected: list = field(default_factory=list)
-    note: str | None = None       # e.g. "claude_error: timeout, used offline rules"
+    note: str | None = None       # e.g. "gemini_error: http 429, used offline rules"
 
 
 class Provider(Protocol):
-    mode: str                     # "claude" | "offline"
+    mode: str                     # "claude" | "gemini" | "offline"
     model: str
 
     def extract(self, step: str, text: str, language: str, context: dict) -> Extraction: ...

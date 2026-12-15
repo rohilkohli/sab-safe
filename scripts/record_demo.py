@@ -1,7 +1,7 @@
 """Record the Sab Safe walkthrough as an MP4.
 
     python scripts/record_demo.py                       # records in whatever AI mode the environment gives
-    ANTHROPIC_API_KEY=sk-... python scripts/record_demo.py   # records with the live Claude model
+    GEMINI_API_KEY=... python scripts/record_demo.py    # records with live Gemini (or ANTHROPIC_API_KEY for Claude)
 
 It starts its own server on a free port with a fresh database, drives the UI in a real browser with caption
 overlays, and writes demo/sab-safe-demo.mp4 (needs ffmpeg). The captions say which AI mode is running,

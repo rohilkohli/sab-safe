@@ -192,3 +192,39 @@ def test_upload_validation(client):
     assert r.status_code == 400
     ok = client.post(f"/api/sessions/{sid}/photo", files={"file": ("shop.jpg", sample_bytes(f"{MID}_baseline"), "image/jpeg")})
     assert ok.status_code == 200 and ok.json()["step"] == "review"
+
+
+def test_whole_journey_with_gemini_provider_on_mocked_transport(tmp_path):
+    """Gemini mode end to end (mock HTTP): the model proposes, the validator and filed rate card still decide."""
+    import json
+
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from app.ai.factory import ResilientProvider
+    from app.ai.gemini_provider import GeminiProvider
+    from app.ai.offline_provider import OfflineProvider
+    from app.main import create_app
+
+    answers = {"record_answers": {"stock_confirmed": True, "lpg_or_fryer": False, "extinguisher": False, "wiring_concern": True,
+                                  "staff": 3, "night_cover": False, "ack": "ठीक है।"},
+               "record_shop_observations": {"image_quality_ok": True, "clutter": 0.4, "notes": "tidy", "wiring_concern": True},
+               "record_claim_observations": {"summary": "smoke marks visible", "damage_visible": True, "concerns": []}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        name = json.loads(request.content)["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"][0]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"functionCall": {"name": name, "args": answers[name]}}]}}]})
+
+    prov = ResilientProvider(GeminiProvider("k", "gemini-3.8-flash", "https://api.example.test", transport=httpx.MockTransport(handler)),
+                             OfflineProvider())
+    with TestClient(create_app(tmp_path, prov)) as c:
+        h = c.get("/api/health").json()
+        assert h["ai"]["mode"] == "gemini" and h["ai"]["ai_core"] is True and "Gemini" in h["ai"]["label"]
+        sid, review = onboard(c)
+        q = review["build"]["quote"]
+        assert q["total"] > 0 and q["guardrail"]["applied"] <= 0.25                       # filed band still binds
+        assert review["build"]["photo_observations"]["source"] == "gemini_vision"
+        pid = buy(c, sid)
+        assert claim(c, pid, "fashion-corner_fire")["triage"]["route"] in {"fast_track", "needs_info", "surveyor"}
+        entries = c.get("/api/audit").json()["entries"]
+        assert any(e.get("payload", {}).get("source") == "gemini" for e in entries)

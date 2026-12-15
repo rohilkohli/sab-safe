@@ -6,6 +6,7 @@ import logging
 from .. import config
 from .anthropic_provider import ClaudeProvider
 from .base import Extraction, Provider, ProviderError
+from .gemini_provider import GeminiProvider
 from .offline_provider import OfflineProvider
 
 log = logging.getLogger("sabsafe.ai")
@@ -27,7 +28,7 @@ class ResilientProvider:
             self.last_error = str(e)
             log.warning("model call failed (%s); using offline rules", e)
             out = self.fallback.extract(step, text, language, context)
-            out.note = f"claude_error: {e}; used offline rules"
+            out.note = f"{self.primary.mode}_error: {e}; used offline rules"
             return out
 
     def observe_photo(self, image, media_type, context) -> dict:
@@ -37,7 +38,7 @@ class ResilientProvider:
         except ProviderError as e:
             self.last_error = str(e)
             out = self.fallback.observe_photo(image, media_type, context)
-            out["note"] = f"claude_error: {e}; used offline stats"
+            out["note"] = f"{self.primary.mode}_error: {e}; used offline stats"
             return out
 
     def assess_claim(self, baseline, claim, media_type, loss_type, description, context):
@@ -60,13 +61,20 @@ _provider: Provider | None = None
 
 def build_provider() -> Provider:
     mode = config.AI_PROVIDER
-    key = config.ANTHROPIC_API_KEY
-    if mode == "offline" or (mode == "auto" and not key):
+    a_key, g_key = config.ANTHROPIC_API_KEY, config.GEMINI_API_KEY
+    if mode == "offline":
         return OfflineProvider()
-    if not key:
+    if mode == "anthropic" and not a_key:
         raise RuntimeError("AI_PROVIDER=anthropic requires ANTHROPIC_API_KEY")
-    return ResilientProvider(ClaudeProvider(key, config.ANTHROPIC_MODEL, config.ANTHROPIC_URL, config.AI_TIMEOUT_S),
-                             OfflineProvider())
+    if mode == "gemini" and not g_key:
+        raise RuntimeError("AI_PROVIDER=gemini requires GEMINI_API_KEY")
+    if mode == "anthropic" or (mode == "auto" and a_key):
+        primary: Provider = ClaudeProvider(a_key, config.ANTHROPIC_MODEL, config.ANTHROPIC_URL, config.AI_TIMEOUT_S)
+    elif mode == "gemini" or (mode == "auto" and g_key):
+        primary = GeminiProvider(g_key, config.GEMINI_MODEL, config.GEMINI_URL, config.AI_TIMEOUT_S)
+    else:
+        return OfflineProvider()
+    return ResilientProvider(primary, OfflineProvider())
 
 
 def get_provider() -> Provider:

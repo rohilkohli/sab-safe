@@ -1,5 +1,6 @@
 /* Sab Safe prototype UI. Vanilla JS, no build step. All user text is escaped before insertion. */
 "use strict";
+const AI_NAMES = { claude: "Claude", gemini: "Gemini" };   // sources that are real model calls
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -178,7 +179,7 @@ function understoodChips(m) {
   const ok = Object.entries(m.understood || {}).map(([k, v]) => `<span class="chip good">✓ ${esc(lab[k] || k)}: ${esc(fmt(k, v))}</span>`);
   const bad = (m.rejected || []).map(r => `<span class="chip bad" title="${esc(r.reason)}">✗ ${esc(lab[r.field] || r.field)} rejected</span>`);
   const x = m.extraction || {};
-  const src = x.source === "claude" ? `<span class="chip info">Claude · ${x.latency_ms} ms</span>` : `<span class="chip warn" title="${esc(x.note || "")}">offline rules (not AI)</span>`;
+  const src = AI_NAMES[x.source] ? `<span class="chip info">${AI_NAMES[x.source]} · ${x.latency_ms} ms</span>` : `<span class="chip warn" title="${esc(x.note || "")}">offline rules (not AI)</span>`;
   return `<div class="under">${ok.join("")}${bad.join("")}${src}</div>`;
 }
 function renderChat(body, foot) {
@@ -422,7 +423,7 @@ function describe(e) {
     case "consent_granted": return ["Consent recorded", `${p.purposes.map(x => `<span class="chip good">${esc(x)}</span>`).join("")}<br>notice <code>${esc(p.notice_version)}</code>`];
     case "settlement_read": return ["Settlements read, after consent", `${p.days} days → typical ${inr(p.typical_daily)}/day → stock estimate ${inr(p.stock_estimate.low)} – ${inr(p.stock_estimate.high)}`];
     case "extraction": {
-      const src = p.source === "claude" ? `<span class="chip good">Claude</span>` : `<span class="chip warn">offline rules, not AI</span>`;
+      const src = AI_NAMES[p.source] ? `<span class="chip good">${AI_NAMES[p.source]}</span>` : `<span class="chip warn">offline rules, not AI</span>`;
       return [`AI read the answer (${esc(p.step)})`, `${src}<code>${esc(e.model_version)}</code> · ${p.latency_ms} ms<br>${Object.keys(p.fields).length ? kv(p.fields) : '<span class="muted">nothing usable found</span>'}${(p.rejected || []).map(r => `<span class="chip bad">rejected ${esc(r.field)}: ${esc(r.reason)}</span>`).join("")}${p.note ? `<br><span class="chip warn">${esc(p.note)}</span>` : ""}<br><span class="tiny">Validator: only whitelisted, range-checked fields reach underwriting.</span>`];
     }
     case "photo_observed": return ["Shop photo read", `<code>${esc(e.model_version)}</code> · source ${esc(p.source)}<br>${kv(Object.fromEntries(Object.entries(p.observations).filter(([k, v]) => v !== null && k !== "notes")))}`];
