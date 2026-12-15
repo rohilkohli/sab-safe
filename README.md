@@ -19,6 +19,7 @@ Built for the Paytm *Build for India* AI Hackathon (Gurugram), Theme 4: *Insuran
 or by hand:
 
 ```bash
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 python scripts/make_sample_images.py     # synthetic shop photos (skipped if already present)
 python -m uvicorn app.main:app_factory --factory --port 8000
@@ -107,7 +108,12 @@ flowchart LR
 
 **Known limits**
 
-- **Live Gemini and Claude paths untested against the real APIs here** (mocked transport only). Offline mode is a rule-based parser, not AI.
+- **No login.** Reviewer actions, the audit log and photos are open endpoints, so anyone who can reach the server can act as the reviewer. `run.sh` binds to 127.0.0.1 and warns if you change `HOST`. A real build needs reviewer authentication and role checks.
+- **`demo_days_elapsed` is a client-set clock** used only so the demo can show the 24-hour early-claim flag without waiting. Remove it for real use.
+- **The audit chain is tamper-evident, not tamper-proof.** It detects edited, reordered, truncated or wiped rows. Someone with write access to the database who recomputes every hash and the head anchor can still forge it; a real build would sign the head or ship it to write-once storage.
+- **Consent revoke after a policy exists keeps** the policy with its quote and risk passport, claims, and the baseline photo used for claim checks (legal retention), and stops all further use of settlement data. Audit entries keep the fields extracted during onboarding. Before a policy exists, revoke deletes answers, assessment and photos.
+- **Baseline photos have no cross-merchant duplicate check**, and a photo showing an extinguisher can earn the (bounded) discount. Real use would verify at the first survey.
+- **Live Gemini and Claude paths untested against the real APIs here** (mocked transport only). The top-right badge shows "DEGRADED" if a model call fails, and each chat bubble says which source answered. Offline mode is a rule-based parser, not AI.
 - **Offline photo reading detects no objects.** It measures image quality and a crude clutter proxy only; hazards come from what the merchant says. With a key, the model reads the photo.
 - **Claims image checks are heuristics tuned on synthetic images.** They are screening signals, not fraud proof. In particular the "different premises" check is weak on this sample set (the drawn shops share a shelf layout), and the theft "shelves look unchanged" check is marginal on one drawn shop. Real use needs calibration on real claims photos.
 - **Perceptual hashes find re-used pictures, not edited ones.** Re-cropped or re-compressed duplicates may slip through.
@@ -122,9 +128,11 @@ flowchart LR
 ## Tests
 
 ```bash
-pip install -r requirements.txt
-python -m pytest -q            # 48 tests, ~10 s, no network, no API key
+pip install -r requirements-dev.txt
+python -m pytest -q            # 103 tests, ~10 s, no network, no API key
 ```
+
+`tests/test_hardening.py` pins the bugs found by an independent security / API / silent-failure review (double pay, replayed consent and claim decisions, duplicate claims, NaN amounts, image bombs, audit-tail deletion, model `ack` carrying money, unusable photos moving the price, a failing model still shown as live).
 
 Covers: guardrail property test (2,000 random shops, NaN/inf requests), stock model monotonicity, monotonic-constraint check on the risk model, reason codes and levers, a 13-case Hinglish/Hindi/English parser table, validator and prompt-injection rejection, Claude request shape / forced tool choice / fallback on 401, 429, 500 / malformed responses (mocked transport), claims routing for fire, theft, unchanged, blurry, early, over-limit and re-used photos (own and another merchant's), consent gating and purpose limitation, revoke with and without a policy, audit tamper detection, pilot maths, and upload validation.
 

@@ -69,6 +69,10 @@ CLARIFY = {
         "hi": "क्या दुकान में फायर एक्सटिंग्विशर है? हाँ या नहीं बताइए।",
         "hinglish": "Kya dukaan mein fire extinguisher hai? Haan ya nahi batayein.",
         "en": "Is there a fire extinguisher in the shop? Yes or no please."},
+    "wiring_concern": {
+        "hi": "और वायरिंग कैसी है? पुरानी, ढीली या स्पार्क करने वाली है, या ठीक है?",
+        "hinglish": "Aur wiring kaisi hai? Purani, dheeli ya spark karne wali hai, ya theek hai?",
+        "en": "And the wiring: is it old, loose or sparking, or is it fine?"},
     "staff": {
         "hi": "आपके अलावा कितने लोग काम करते हैं? संख्या बताइए (अकेले हों तो 0)।",
         "hinglish": "Aapke alawa kitne log kaam karte hain? Sankhya batayein (akele hon to 0).",

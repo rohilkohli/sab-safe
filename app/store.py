@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS policies(
 CREATE TABLE IF NOT EXISTS claims(
   id TEXT PRIMARY KEY, policy_id TEXT, merchant_id TEXT, loss_type TEXT, amount REAL, description TEXT,
   photo_id TEXT, triage TEXT, status TEXT, decision TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS idempotency(key TEXT PRIMARY KEY, claim_id TEXT);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, event TEXT, simulated INTEGER DEFAULT 0, ts TEXT);
 """
@@ -52,6 +54,8 @@ class Store:
         self._c = sqlite3.connect(str(db_path), check_same_thread=False)
         self._c.row_factory = sqlite3.Row
         with self._lock:
+            self._c.execute("PRAGMA journal_mode=WAL")
+            self._c.execute("PRAGMA busy_timeout=5000")
             self._c.executescript(SCHEMA)
             self._c.commit()
 
@@ -84,6 +88,10 @@ class Store:
         for k in ("answers", "photo", "result"):
             r[k] = json.loads(r[k]) if r[k] else None
         return r
+
+    def transition(self, sid: str, frm: str, to: str) -> bool:
+        """Atomic compare-and-set on the session step. True only for the one caller that wins."""
+        return self._run("UPDATE sessions SET step=? WHERE id=? AND step=?", (to, sid, frm)).rowcount == 1
 
     def update_session(self, sid: str, **kw) -> dict:
         sets, args = [], []
@@ -119,8 +127,11 @@ class Store:
             ts, body = now_iso(), canon(payload or {})
             idig = digest(inputs) if inputs is not None else ""
             h = hashlib.sha256("|".join([prev, ts, session_id or "", type_, model_version, idig, body]).encode()).hexdigest()
-            self._c.execute("INSERT INTO audit(ts,session_id,type,model_version,inputs_digest,payload,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?)",
-                            (ts, session_id, type_, model_version, idig, body, prev, h))
+            cur = self._c.execute("INSERT INTO audit(ts,session_id,type,model_version,inputs_digest,payload,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?)",
+                                  (ts, session_id, type_, model_version, idig, body, prev, h))
+            # Head anchor kept outside the chained table: deleting trailing rows (or all rows) no longer verifies.
+            self._c.execute("INSERT INTO meta(k,v) VALUES('audit_head',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                            (f"{cur.lastrowid}|{h}",))
             self._c.commit()
         return {"ts": ts, "type": type_, "hash": h}
 
@@ -141,6 +152,11 @@ class Store:
             if r["prev_hash"] != prev or r["hash"] != expect:
                 return {"ok": False, "entries": n, "broken_at": r["id"]}
             prev, n = r["hash"], n + 1
+        head = self._one("SELECT v FROM meta WHERE k='audit_head'")
+        last_id = self._one("SELECT MAX(id) AS m FROM audit")["m"]
+        expected = f"{last_id}|{prev}" if n else None
+        if (head["v"] if head else None) != expected:
+            return {"ok": False, "entries": n, "broken_at": "tail", "reason": "audit head does not match: rows were removed or replaced"}
         return {"ok": True, "entries": n, "broken_at": None}
 
     # ---- photos
@@ -192,9 +208,19 @@ class Store:
     def claims_for_policy(self, pid: str) -> list[dict]:
         return self._all("SELECT id, loss_type, amount, status, created_at FROM claims WHERE policy_id=?", (pid,))
 
-    def decide_claim(self, cid: str, decision: dict, status: str) -> dict:
-        self._run("UPDATE claims SET decision=?, status=? WHERE id=?", (json.dumps(decision, default=str), status, cid))
-        return self.get_claim(cid)
+    def decide_claim(self, cid: str, decision: dict, status: str, open_states: tuple = ("triaged", "info_requested", "surveyor_assigned")) -> dict | None:
+        """Record a decision only while the claim is still open. None if it was already decided (no replay)."""
+        marks = ",".join("?" for _ in open_states)
+        cur = self._run(f"UPDATE claims SET decision=?, status=? WHERE id=? AND status IN ({marks})",
+                        (json.dumps(decision, default=str), status, cid, *open_states))
+        return self.get_claim(cid) if cur.rowcount == 1 else None
+
+    def claim_for_key(self, key: str) -> str | None:
+        r = self._one("SELECT claim_id FROM idempotency WHERE key=?", (key,))
+        return r["claim_id"] if r else None
+
+    def remember_key(self, key: str, claim_id: str) -> None:
+        self._run("INSERT OR IGNORE INTO idempotency(key,claim_id) VALUES(?,?)", (key, claim_id))
 
     # ---- pilot events
     def add_event(self, session_id: str | None, event: str, simulated: int = 0) -> None:

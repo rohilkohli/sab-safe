@@ -7,6 +7,7 @@ current step can ever reach underwriting, and no model output can touch price or
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Protocol
 
 # Fields each conversation step may set, and which must be present before the step can advance.
@@ -17,10 +18,18 @@ STEP_FIELDS = {
 }
 STEP_REQUIRED = {
     "stock": ["stock_confirmed"],
-    "hazards": ["lpg_or_fryer", "extinguisher"],
+    "hazards": ["lpg_or_fryer", "extinguisher", "wiring_concern"],   # unanswered is never treated as "wiring is fine"
     "premises": ["staff", "night_cover"],
 }
 BOOL_FIELDS = {"stock_confirmed", "lpg_or_fryer", "extinguisher", "wiring_concern", "night_cover"}
+PHOTO_KEYS = ("is_shop_interior", "image_quality_ok", "extinguisher_visible", "lpg_cylinder_visible", "wiring_concern",
+              "night_protection_visible", "clutter", "notes")
+
+
+def _only(raw: dict, keys) -> dict:
+    return {k: raw.get(k) for k in keys if k in raw}
+
+
 STOCK_MIN, STOCK_MAX = 10_000, 50_000_000     # INR; outside this the value is rejected
 STAFF_MAX = 50
 
@@ -59,6 +68,28 @@ def _as_bool(v):
     return None
 
 
+def _as_number(v) -> float | None:
+    """A finite real number, or None. Booleans, NaN and infinity are not numbers here."""
+    if isinstance(v, bool):
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if f == f and f not in (float("inf"), float("-inf")) else None
+
+
+_ACK_BAD = re.compile(r"[\d₹]|https?:|approv|premium|claim|प्रीमियम|क्लेम|रुपय|लाख", re.I)
+
+
+def safe_ack(ack) -> str | None:
+    """The model's one-line acknowledgement is shown to the merchant, so it may not carry numbers, money or decisions."""
+    if not isinstance(ack, str):
+        return None
+    ack = ack.strip()[:160]
+    return ack if ack and not _ACK_BAD.search(ack) else None
+
+
 def validate_fields(step: str, raw: dict) -> tuple[dict, list]:
     """Keep only whitelisted, well-typed, in-range fields for this step. Report what was dropped."""
     allowed = set(STEP_FIELDS.get(step, []))
@@ -77,9 +108,8 @@ def validate_fields(step: str, raw: dict) -> tuple[dict, list]:
             else:
                 clean[k] = b
         elif k == "stock_value_inr":
-            try:
-                n = float(v)
-            except (TypeError, ValueError):
+            n = _as_number(v)
+            if n is None:
                 rejected.append({"field": k, "reason": "not_number"})
                 continue
             if not (STOCK_MIN <= n <= STOCK_MAX):
@@ -87,11 +117,11 @@ def validate_fields(step: str, raw: dict) -> tuple[dict, list]:
             else:
                 clean[k] = int(round(n))
         elif k == "staff":
-            try:
-                n = int(float(v))
-            except (TypeError, ValueError):
+            f = _as_number(v)
+            if f is None or f != int(f):
                 rejected.append({"field": k, "reason": "not_number"})
                 continue
+            n = int(f)
             if not (0 <= n <= STAFF_MAX):
                 rejected.append({"field": k, "reason": "out_of_range"})
             else:

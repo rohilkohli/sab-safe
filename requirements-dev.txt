@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest>=8.0
+playwright>=1.44   # only for scripts/record_demo.py (then: playwright install chromium)

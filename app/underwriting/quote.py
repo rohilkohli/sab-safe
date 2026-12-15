@@ -12,6 +12,10 @@ def merge_observations(answers: dict, photo: dict | None) -> tuple[dict, list[di
     """Reconcile what the merchant said with what the photo shows. Conservative where they disagree."""
     flags: list[dict] = []
     photo = photo or {}
+    if photo and (photo.get("image_quality_ok") is False or photo.get("is_shop_interior") is False):
+        flags.append({"code": "photo_unusable",
+                      "text": "The photo was not usable (too dark or blurry, or not a shop interior); it did not change the price. A clearer photo may lower it."})
+        photo = {}
     lpg = bool(answers.get("lpg_or_fryer"))
     ext = bool(answers.get("extinguisher"))
     wiring = bool(answers.get("wiring_concern"))
@@ -26,7 +30,8 @@ def merge_observations(answers: dict, photo: dict | None) -> tuple[dict, list[di
     if photo.get("wiring_concern") is True:
         wiring = True
     clutter = photo.get("clutter")
-    clutter = 0.30 if clutter is None else float(min(1, max(0, clutter)))
+    ok = isinstance(clutter, (int, float)) and not isinstance(clutter, bool) and clutter == clutter
+    clutter = float(min(1, max(0, clutter))) if ok else 0.30
     return {"lpg": lpg, "extinguisher": ext, "wiring": wiring, "clutter": clutter}, flags
 
 
@@ -81,9 +86,11 @@ def build(merchant: dict, series: list[dict], answers: dict, photo: dict | None,
     # The model may ask for far more loading than the filed band allows. We never price past the band,
     # so a large gap goes to a human underwriter / surveyor instead of being silently absorbed.
     gap = assessment["requested_loading"] - card.loading_max
-    referral = {"required": gap > REFERRAL_MARGIN,
-                "reason": ("Modelled risk is well above what the filed rate band can price; "
-                           "cover is offered at the filed ceiling and a surveyor visit is recommended.") if gap > REFERRAL_MARGIN else None}
+    non_finite = bool(quote["guardrail"].get("non_finite"))
+    need_referral = gap > REFERRAL_MARGIN or non_finite
+    referral = {"required": need_referral,
+                "reason": ("Modelled risk is well above what the filed rate band can price, or could not be computed; "
+                           "cover is offered at the filed ceiling and a surveyor visit is recommended.") if need_referral else None}
 
     return {
         "settlement": {k: summary[k] for k in ("days", "typical_daily", "peak_ratio", "cv", "trend_30d", "weekly")},

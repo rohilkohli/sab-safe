@@ -18,14 +18,14 @@ SAMPLES_DIR = WEB_DIR / "samples"
 # auto: Claude when ANTHROPIC_API_KEY is set, else Gemini when GEMINI_API_KEY is set, else the offline fallback.
 # anthropic / gemini: require that provider's key. offline: never call a model (development / CI only).
 AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").lower()
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 ANTHROPIC_URL = os.getenv("DS_ANTHROPIC_URL", "https://api.anthropic.com")
 # Free key: https://aistudio.google.com/apikey . If the free tier returns 429, try GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", "")
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GEMINI_URL = os.getenv("DS_GEMINI_URL", "https://generativelanguage.googleapis.com")
-AI_TIMEOUT_S = float(os.getenv("DS_AI_TIMEOUT_S", "40"))
+AI_TIMEOUT_S = float(os.getenv("DS_AI_TIMEOUT_S", "20"))
 
 # Claims at or below this amount (INR) with clean evidence are recommended for fast-track.
 FAST_TRACK_LIMIT_INR = int(os.getenv("DS_FAST_TRACK_LIMIT_INR", "25000"))

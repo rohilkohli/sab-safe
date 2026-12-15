@@ -76,7 +76,7 @@ def triage(*, loss_type: str, amount: float, description: str, claim_bytes: byte
                                  "The photo was taken before the policy started; damage may pre-date cover.",
                                  taken=taken.isoformat(), policy_start=start.isoformat()))
         except ValueError:
-            pass
+            sigs.append(_sig("exif_unparseable", "info", "The photo's capture time could not be read, so it was not checked against the policy start."))
     else:
         sigs.append(_sig("no_exif", "info", "No capture time in the photo (common when sent via chat apps). Not counted against the claim."))
 
@@ -117,6 +117,10 @@ def triage(*, loss_type: str, amount: float, description: str, claim_bytes: byte
         sigs.append(_sig("no_baseline", "soft", "No onboarding photo to compare against."))
 
     # 6. Vision-model second opinion (soft signal only)
+    vlm_checks = ("same_premises_as_baseline", "damage_visible", "consistent_with_loss_type", "consistent_with_description")
+    if vlm and all(vlm.get(k) is None for k in vlm_checks):
+        sigs.append(_sig("vision_model_inconclusive", "info", "The vision model could not judge this photo; only the rule-based checks were applied."))
+        vlm = None
     if vlm:
         ev["vlm"] = {k: vlm.get(k) for k in ("source", "model", "summary")}
         bad = [k for k in ("same_premises_as_baseline", "damage_visible", "consistent_with_loss_type", "consistent_with_description")

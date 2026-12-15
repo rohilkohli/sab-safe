@@ -23,7 +23,8 @@ def test_guardrail_property_premium_never_leaves_filed_band():
 
 def test_guardrail_handles_non_finite_requests():
     for bad in (float("nan"), float("inf"), float("-inf"), None):
-        assert ratecard.clamp_loading(CARD, bad)["applied"] == 0.0
+        g = ratecard.clamp_loading(CARD, bad)
+        assert g["applied"] == CARD.loading_max and g["non_finite"] is True     # never a silent discount
 
 
 def test_gst_and_total_consistent():

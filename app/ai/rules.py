@@ -9,7 +9,7 @@ import re
 
 _DEV_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
-NEG = {"nahi", "nahin", "nhi", "nahii", "no", "not", "na", "nope", "without", "bina", "none",
+NEG = {"nahi", "nahin", "nhi", "nahii", "no", "not", "na", "nope", "without", "bina", "none", "dont", "don", "doesn", "doesnt", "didn", "isn", "aren", "wasn", "weren", "never", "havent", "haven", "isnt", "arent", "lack", "missing",
        "नहीं", "नही", "ना", "बिना", "नहि"}
 YES = {"haan", "han", "ha", "haa", "yes", "yeah", "yep", "ji", "sahi", "theek", "thik", "correct", "ok", "okay",
        "right", "हाँ", "हां", "हा", "जी", "सही", "ठीक", "बिल्कुल"}

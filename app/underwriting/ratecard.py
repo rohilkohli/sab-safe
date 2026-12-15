@@ -31,9 +31,11 @@ DEFAULT_CARD = FiledRateCard()
 
 
 def clamp_loading(card: FiledRateCard, requested: float) -> dict:
-    """Clamp a requested loading into the filed band. Non-finite requests become 0."""
+    """Clamp a requested loading into the filed band. Non-finite requests are priced at the filed ceiling and flagged."""
     if requested is None or not math.isfinite(requested):
-        return {"requested": 0.0, "applied": 0.0, "clamped": True, "reason": "non_finite_request"}
+        # Unknown or broken risk output is never a silent discount: price at the filed ceiling and flag it for referral.
+        return {"requested": float(card.loading_max), "applied": float(card.loading_max), "clamped": True,
+                "reason": "non_finite_request", "non_finite": True}
     applied = min(max(requested, card.loading_min), card.loading_max)
     clamped = applied != requested
     reason = None

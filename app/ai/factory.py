@@ -13,45 +13,65 @@ log = logging.getLogger("sabsafe.ai")
 
 
 class ResilientProvider:
-    """Calls the primary provider; on ProviderError falls back to offline rules and says so."""
+    """Calls the primary provider; on any model-side failure falls back to offline rules and says so.
+
+    The status reports what actually happened on the last call, so a bad key or an exhausted quota shows as
+    degraded in the badge instead of claiming the AI is live."""
 
     def __init__(self, primary: Provider, fallback: Provider):
         self.primary, self.fallback = primary, fallback
         self.mode, self.model = primary.mode, primary.model
         self.last_error: str | None = None
+        self.calls = self.failures = 0
+
+    def _ok(self) -> None:
+        self.calls += 1
+        self.last_error = None
+
+    def _fail(self, e: Exception) -> str:
+        self.calls += 1
+        self.failures += 1
+        self.last_error = f"{type(e).__name__}: {e}" if not isinstance(e, ProviderError) else str(e)
+        log.warning("model call failed (%s); using offline rules", self.last_error)
+        return self.last_error
 
     def extract(self, step, text, language, context) -> Extraction:
         try:
-            self.last_error = None
-            return self.primary.extract(step, text, language, context)
-        except ProviderError as e:
-            self.last_error = str(e)
-            log.warning("model call failed (%s); using offline rules", e)
+            out = self.primary.extract(step, text, language, context)
+            self._ok()
+            return out
+        except Exception as e:  # noqa: BLE001  any model-side failure degrades to rules; it is recorded, never hidden
+            err = self._fail(e)
             out = self.fallback.extract(step, text, language, context)
-            out.note = f"{self.primary.mode}_error: {e}; used offline rules"
+            out.note = f"{self.primary.mode}_error: {err}; used offline rules"
             return out
 
     def observe_photo(self, image, media_type, context) -> dict:
         try:
-            self.last_error = None
-            return self.primary.observe_photo(image, media_type, context)
-        except ProviderError as e:
-            self.last_error = str(e)
+            out = self.primary.observe_photo(image, media_type, context)
+            self._ok()
+            return out
+        except Exception as e:  # noqa: BLE001
+            err = self._fail(e)
             out = self.fallback.observe_photo(image, media_type, context)
-            out["note"] = f"{self.primary.mode}_error: {e}; used offline stats"
+            out["note"] = f"{self.primary.mode}_error: {err}; used offline stats"
             return out
 
     def assess_claim(self, baseline, claim, media_type, loss_type, description, context):
         try:
-            self.last_error = None
-            return self.primary.assess_claim(baseline, claim, media_type, loss_type, description, context)
-        except ProviderError as e:
-            self.last_error = str(e)
+            out = self.primary.assess_claim(baseline, claim, media_type, loss_type, description, context)
+            self._ok()
+            return out
+        except Exception as e:  # noqa: BLE001
+            self._fail(e)
             return None
 
     def status(self) -> dict:
         s = dict(self.primary.status())
+        s["calls"], s["failures"] = self.calls, self.failures
         if self.last_error:
+            s["ai_core"] = False
+            s["label"] = f"{s['label']} - DEGRADED, offline rules in use"
             s["detail"] = f"Last model call failed ({self.last_error}); offline rules were used for that call."
         return s
 

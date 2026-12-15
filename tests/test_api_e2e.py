@@ -184,7 +184,7 @@ def test_pilot_console_and_simulated_label(client):
 def test_upload_validation(client):
     sid = client.post("/api/sessions", json={"merchant_id": MID}).json()["id"]
     client.post(f"/api/sessions/{sid}/consent", json={"purposes": ALL})
-    for t in ("haan sahi hai", "gas nahi, extinguisher nahi", "2 log, guard nahi"):
+    for t in ("haan sahi hai", "gas nahi, extinguisher nahi, wiring theek hai", "2 log, guard nahi"):
         client.post(f"/api/sessions/{sid}/message", json={"text": t})
     r = client.post(f"/api/sessions/{sid}/photo", files={"file": ("x.jpg", b"not an image", "image/jpeg")})
     assert r.status_code == 400

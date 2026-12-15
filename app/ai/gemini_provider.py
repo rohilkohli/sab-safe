@@ -16,7 +16,7 @@ import httpx
 
 from .anthropic_provider import (SYSTEM_CLAIM, SYSTEM_EXTRACT, SYSTEM_PHOTO, TOOL_ANSWERS, TOOL_CLAIM,
                                  TOOL_PHOTO, _b64)
-from .base import Extraction, ProviderError, validate_fields
+from .base import PHOTO_KEYS, Extraction, ProviderError, _only, safe_ack, validate_fields
 
 _KEEP = {"description", "enum", "minimum", "maximum", "maxItems", "required"}
 
@@ -89,15 +89,16 @@ class GeminiProvider:
         raw = self._call(SYSTEM_EXTRACT, [{"text": prompt}], TOOL_ANSWERS)
         ack = raw.pop("ack", None)
         fields, rejected = validate_fields(step, raw)
-        ack = ack.strip()[:160] if isinstance(ack, str) and ack.strip() else None
+        ack = safe_ack(ack)
         return Extraction(fields=fields, ack=ack, source="gemini", model=self.model,
                           latency_ms=int((time.time() - t0) * 1000), rejected=rejected)
 
     def observe_photo(self, image: bytes, media_type: str, context: dict) -> dict:
         parts = [_img(image, media_type), {"text": f"Trade: {context.get('trade', 'unknown')}. Assess this shop photo."}]
-        raw = self._call(SYSTEM_PHOTO, parts, TOOL_PHOTO)
+        raw = _only(self._call(SYSTEM_PHOTO, parts, TOOL_PHOTO), PHOTO_KEYS)
         clutter = raw.get("clutter")
-        raw["clutter"] = round(min(1.0, max(0.0, float(clutter))), 2) if isinstance(clutter, (int, float)) else 0.3
+        ok = isinstance(clutter, (int, float)) and not isinstance(clutter, bool) and clutter == clutter
+        raw["clutter"] = round(min(1.0, max(0.0, float(clutter))), 2) if ok else 0.3
         raw["notes"] = str(raw.get("notes", ""))[:200]
         return {**raw, "source": "gemini_vision", "model": self.model}
 
@@ -109,8 +110,9 @@ class GeminiProvider:
         parts += [{"text": "Image 2: photo submitted with the claim."}, _img(claim, media_type),
                   {"text": f"Stated loss type: {loss_type}.\n<claimant_description>\n{description.replace('</claimant_description>', '')[:600]}\n</claimant_description>"}]
         raw = self._call(SYSTEM_CLAIM, parts, TOOL_CLAIM)
-        raw["concerns"] = [str(c)[:120] for c in (raw.get("concerns") or [])][:4]
-        raw["summary"] = str(raw.get("summary", ""))[:250]
+        c = raw.get("concerns")
+        raw["concerns"] = [str(x)[:120] for x in c][:4] if isinstance(c, list) else []
+        raw["summary"] = str(raw.get("summary") or "")[:250]
         return {**raw, "source": "gemini_vision", "model": self.model}
 
     def status(self) -> dict:

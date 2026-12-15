@@ -6,15 +6,22 @@ brightness/soot and an edge-density clutter proxy. These are screening signals, 
 from __future__ import annotations
 
 import io
+import warnings
 
 import numpy as np
 from PIL import ExifTags, Image, ImageOps
 
 MAX_SIDE = 1600
+MAX_PIXELS = 25_000_000                      # a 12000x12000 PNG is a few KB on the wire but ~800 MB decoded
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+warnings.simplefilter("error", Image.DecompressionBombWarning)
+ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP")
 
 
 def load(data: bytes) -> Image.Image:
-    img = Image.open(io.BytesIO(data))
+    img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+    if img.width * img.height > MAX_PIXELS:
+        raise ValueError("image too large")
     img = ImageOps.exif_transpose(img).convert("RGB")
     if max(img.size) > MAX_SIDE:
         img.thumbnail((MAX_SIDE, MAX_SIDE))

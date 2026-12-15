@@ -8,13 +8,15 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import io
+import math
+import threading
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import compliance, config, flow, pilot, synthetic
 from .ai import factory, rules
@@ -43,16 +45,16 @@ SAMPLE_LABELS = _sample_labels()
 
 
 class ConsentBody(BaseModel):
-    purposes: list[str]
+    purposes: list[str] = Field(max_length=8)
 
 
 class MessageBody(BaseModel):
-    text: str
+    text: str = Field(max_length=2000)
 
 
 class NewSession(BaseModel):
-    merchant_id: str
-    language: str = "hinglish"
+    merchant_id: str = Field(max_length=60)
+    language: str = Field("hinglish", max_length=12)
 
 
 class WhatIf(BaseModel):
@@ -67,8 +69,8 @@ class PayBody(BaseModel):
 
 
 class DecisionBody(BaseModel):
-    action: str
-    note: str = ""
+    action: str = Field(max_length=40)
+    note: str = Field("", max_length=1000)
 
 
 def create_app(data_dir: Path | None = None, provider: Provider | None = None) -> FastAPI:
@@ -92,6 +94,16 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         missing = [p for p in purposes if p not in store.active_purposes(sid)]
         if missing:
             raise HTTPException(403, {"error": "consent_required", "missing": missing})
+
+    pay_lock = threading.Lock()
+    claim_lock = threading.Lock()
+
+    def pay_ref(sid: str, pol_id: str) -> str:
+        return "SIM-UPI-" + digest([sid, pol_id])[:10].upper()
+
+    def paid_response(s: dict, pol: dict) -> dict:
+        return {**view(s), "payment": {"ref": pay_ref(s["id"], pol["id"]), "simulated": True, "premium_received_in_advance": True,
+                                       "note": "Simulated UPI payment: no money moved. Premium is collected in full before cover starts (Insurance Act s.64VB)."}}
 
     def merchant_of(s: dict) -> dict:
         return synthetic.get_merchant(s["merchant_id"])
@@ -218,6 +230,8 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     @app.post("/api/sessions/{sid}/consent")
     def grant_consent(sid: str, body: ConsentBody):
         s = sess(sid)
+        if s["step"] not in ("consent", "revoked"):
+            return view(s)                      # replay or late call: nothing to reset
         unknown = [p for p in body.purposes if p not in compliance.PURPOSES]
         if unknown:
             raise HTTPException(400, f"unknown purposes: {unknown}")
@@ -308,6 +322,7 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     @app.post("/api/sessions/{sid}/whatif")
     def whatif(sid: str, body: WhatIf):
         s = sess(sid)
+        need_consent(sid, "settlement_read", "ai_assess")
         built = (s["result"] or {}).get("build")
         if not built:
             raise HTTPException(409, "no assessment yet")
@@ -331,8 +346,14 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
 
     @app.post("/api/sessions/{sid}/pay")
     def pay(sid: str, body: PayBody):
+        with pay_lock:
+            return _pay(sid, body)
+
+    def _pay(sid: str, body: PayBody):
         s = sess(sid)
         built = (s["result"] or {}).get("build")
+        if s["step"] == "paid" and s["policy_id"]:          # second click or retry: same policy, no second charge
+            return paid_response(s, store.get_policy(s["policy_id"]))
         if s["step"] != "review" or not built:
             raise HTTPException(409, "nothing to pay for at this step")
         q = built["quote"]
@@ -346,11 +367,10 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         pol = store.create_policy(sid, s["merchant_id"], pol_quote, start, start + dt.timedelta(days=365))
         store.update_session(sid, step="paid", policy_id=pol["id"])
         store.add_event(sid, "paid")
-        ref = "SIM-UPI-" + digest([sid, pol["id"]])[:10].upper()
+        ref = pay_ref(sid, pol["id"])
         store.audit(sid, "policy_issued", payload={"policy_id": pol["id"], "total": total, "payment_ref": ref, "simulated": True,
                                                    "cover_starts": pol["start_at"], "rate_card": q["rate_card"]["version"]})
-        return {**view(sess(sid)), "payment": {"ref": ref, "simulated": True, "premium_received_in_advance": True,
-                                               "note": "Simulated UPI payment: no money moved. Premium is collected in full before cover starts (Insurance Act s.64VB)."}}
+        return paid_response(sess(sid), pol)
 
     @app.post("/api/sessions/{sid}/consent/revoke")
     def revoke(sid: str):
@@ -367,18 +387,30 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         else:
             store.update_session(sid, consent_active=0)
         store.audit(sid, "consent_revoked", payload={"consents_revoked": n, "purged": purged,
-                                                     "retained": ["policy record and claims, for servicing and legal retention"] if has_policy else []})
-        return {"revoked": n, "purged": purged, "retained": ["policy record and claims (legal retention)"] if has_policy else [],
+                                                     "retained": ["policy record with its quote and risk passport, claims, and the baseline photo used for claim checks (servicing and legal retention)"] if has_policy else []})
+        return {"revoked": n, "purged": purged, "retained": ["policy record with its quote and risk passport, claims, and the baseline photo used for claim checks (legal retention)"] if has_policy else [],
                 "session": view(sess(sid))}
 
     # ----------------------------------------------------------------- claims
     @app.post("/api/policies/{pid}/claims")
-    def file_claim(pid: str, loss_type: str = Form(...), amount: float = Form(...), description: str = Form(""),
-                   sample: str | None = Form(None), file: UploadFile | None = File(None), demo_days_elapsed: int = Form(0)):
+    def file_claim(pid: str, loss_type: str = Form(...), amount: float = Form(...), description: str = Form("", max_length=1000),
+                   sample: str | None = Form(None), file: UploadFile | None = File(None), demo_days_elapsed: int = Form(0),
+                   idempotency_key: str | None = Header(None, max_length=80)):
+        with claim_lock:
+            if idempotency_key and (done := store.claim_for_key(idempotency_key)):
+                return claim_view(store.get_claim(done))            # double-click or retry: same claim back
+            out = _file_claim(pid, loss_type, amount, description, sample, file, demo_days_elapsed)
+            if idempotency_key:
+                store.remember_key(idempotency_key, out["id"])
+            return out
+
+    def _file_claim(pid, loss_type, amount, description, sample, file, demo_days_elapsed):
         pol = store.get_policy(pid)
         if not pol:
             raise HTTPException(404, "policy not found")
-        if amount <= 0 or amount > 5e7:
+        if loss_type not in triage_mod.LOSS_TYPES:
+            raise HTTPException(400, f"loss_type must be one of {list(triage_mod.LOSS_TYPES)}")
+        if not math.isfinite(amount) or amount <= 0 or amount > 5e7:
             raise HTTPException(400, "amount out of range")
         s = sess(pol["session_id"])
         data, mt, ext = read_image(file, sample)
@@ -387,7 +419,8 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         known = [{"owner": "same" if r["merchant_id"] == pol["merchant_id"] else "other", "kind": r["kind"], "dhash": int(r["dhash"], 16), "sha256": r["sha256"]}
                  for r in store.photos()]
         ai_ok = "photo_ai" in store.active_purposes(s["id"])
-        vlm = ai.assess_claim(baseline, data, mt, loss_type, description, {"trade": merchant_of(s)["trade"]}) if ai_ok else None
+        base_mt = MEDIA.get(Image.open(io.BytesIO(baseline)).format, (mt, ""))[0] if baseline else mt
+        vlm = ai.assess_claim(baseline, data, base_mt, loss_type, description, {"trade": merchant_of(s)["trade"]}) if ai_ok else None
         days = max(0, min(365, int(demo_days_elapsed)))
         now = dt.datetime.fromisoformat(pol["start_at"]) + dt.timedelta(days=days, minutes=5) if days else dt.datetime.now()
         tri = triage_mod.triage(loss_type=loss_type, amount=amount, description=description, claim_bytes=data,
@@ -429,6 +462,8 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         dec = {"action": body.action, "note": body.note.strip(), "by": "human reviewer (demo)", "at": dt.datetime.now().replace(microsecond=0).isoformat(),
                "ai_recommended_route": c["triage"]["route"]}
         out = store.decide_claim(cid, dec, DECISIONS[body.action])
+        if out is None:
+            raise HTTPException(409, f"claim is already '{c['status']}'; a recorded decision cannot be replaced")
         store.audit(pol["session_id"], "claim_decision", payload={"claim_id": cid, **dec})
         return claim_view(out)
 
@@ -449,8 +484,8 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
 
     # ----------------------------------------------------------------- oversight
     @app.get("/api/audit")
-    def audit(session_id: str | None = None, limit: int = 200):
-        return {"entries": store.audit_entries(session_id, min(limit, 500)), "verify": store.verify_audit()}
+    def audit(session_id: str | None = None, limit: int = Query(200, ge=1, le=500)):
+        return {"entries": store.audit_entries(session_id, limit), "verify": store.verify_audit()}
 
     @app.get("/api/audit/verify")
     def audit_verify():

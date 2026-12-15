@@ -47,17 +47,20 @@ const COLORS = { kirana: "#0e5a5a", sweets: "#c7701b", electronics: "#3b6ea8", p
 const WHATIF_KEY = { extinguisher: "extinguisher", wiring_concern: "wiring_fixed", night_cover: "night_cover", clutter: "tidy" };
 const PURPOSE_NAME = { settlement_read: "Read settlements", ai_assess: "AI understands my answers", photo_ai: "AI reads my shop photos" };
 
-async function api(path, { method = "GET", json, form } = {}) {
-  const opt = { method, headers: {} };
+async function api(path, { method = "GET", json, form, headers } = {}) {
+  const opt = { method, headers: { ...(headers || {}) } };
   if (json !== undefined) { opt.body = JSON.stringify(json); opt.headers["content-type"] = "application/json"; }
   if (form) opt.body = form;
   const r = await fetch("/api" + path, opt);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const d = data.detail;
-    const e = new Error(typeof d === "string" ? d : (d && d.error) || "request failed");
+    const msg = typeof d === "string" ? d : Array.isArray(d) ? ((d[0] && d[0].msg) || "invalid input") : (d && d.error) || "request failed";
+    const e = new Error(msg);
     e.data = data; e.status = r.status; throw e;
   }
+  // every session view carries the live AI status, so the badge shows a degraded model as soon as a call fails
+  if (data && data.ai && state.health) { state.health.ai = data.ai; renderBadge(); }
   return data;
 }
 function toast(msg, ms = 3200) { const el = $("#toast"); el.textContent = msg; el.classList.remove("hide"); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hide"), ms); }
@@ -304,9 +307,10 @@ function renderReview(body) {
     $("#whatifOut").innerHTML = whatifText(state.whatifRes, p, q);
   });
   const pk = $("#peak", body); if (pk) pk.onchange = () => { state.peak = pk.checked; renderReview(body); };
-  $("#payBtn", body).onclick = async () => {
+  $("#payBtn", body).onclick = async (ev) => {
+    const btn = ev.currentTarget; if (btn.disabled) return; btn.disabled = true;     // single flight; the server is idempotent too
     try { const r = await api(`/sessions/${state.s.id}/pay`, { method: "POST", json: { peak_topup: state.peak } }); state.s = r; state.payment = r.payment; await refreshAudit(); render(); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(e.message); btn.disabled = false; }
   };
 }
 function whatifText(w, p, q) {
@@ -378,12 +382,14 @@ function renderClaimForm(body) {
   $$("[data-s]", body).forEach(b => b.onclick = () => { c.sample = b.dataset.s; state.uploaded = null; c.amount = Number($("#cAmt").value) || c.amount; c.desc = $("#cDesc").value; renderClaimForm(body); });
   $("#cFile", body).onchange = e => { state.uploaded = e.target.files[0] || null; if (state.uploaded) c.sample = null; c.amount = Number($("#cAmt").value) || c.amount; c.desc = $("#cDesc").value; renderClaimForm(body); };
   $("#cDays", body).onchange = e => { c.days = Number(e.target.value); };
-  $("#submitClaim", body).onclick = async () => {
+  $("#submitClaim", body).onclick = async (ev) => {
+    const btn = ev.currentTarget; if (btn.disabled) return; btn.disabled = true;     // single flight: no double submit
     c.amount = Number($("#cAmt").value); c.desc = $("#cDesc").value; c.days = Number($("#cDays").value);
     const f = new FormData(); f.append("loss_type", c.loss); f.append("amount", c.amount); f.append("description", c.desc); f.append("demo_days_elapsed", c.days);
     if (state.uploaded) f.append("file", state.uploaded); else f.append("sample", c.sample);
-    try { state.claimResult = await api(`/policies/${pol.id}/claims`, { method: "POST", form: f }); await refreshAudit(); render(); }
-    catch (e) { toast(e.message); }
+    c.key = c.key || ((crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random());
+    try { state.claimResult = await api(`/policies/${pol.id}/claims`, { method: "POST", form: f, headers: { "Idempotency-Key": c.key } }); c.key = null; await refreshAudit(); render(); }
+    catch (e) { toast(e.message); btn.disabled = false; }
   };
 }
 const ROUTE = { fast_track: "FAST TRACK", needs_info: "NEEDS MORE INFO", surveyor: "SURVEYOR REVIEW" };

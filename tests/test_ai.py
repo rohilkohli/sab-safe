@@ -37,7 +37,7 @@ def test_offline_hinglish_parser(step, text, expected):
 
 def test_ambiguous_yes_does_not_advance():
     clean, _ = validate_fields("hazards", rules.extract("hazards", "haan"))
-    assert clean == {} and missing_required("hazards", clean) == ["lpg_or_fryer", "extinguisher"]
+    assert clean == {} and missing_required("hazards", clean) == ["lpg_or_fryer", "extinguisher", "wiring_concern"]
 
 
 def test_validator_blocks_injection_and_out_of_range():
