@@ -43,7 +43,7 @@ export GEMINI_API_KEY=...      # or ANTHROPIC_API_KEY=... ; or set it in the she
 
 If a model call fails (timeout, 429, 5xx, malformed output) the call falls back to offline rules for that turn and the trace shows `gemini_error: ...` (or `claude_error: ...`). Onboarding never breaks.
 
-> The Gemini and Claude code paths are covered by tests against a **mocked HTTP transport** (request shape, forced tool use, validation, fallback). Neither has been exercised against its live API in this repo's CI. Run it once with your key and watch the badge and the trace. The Gemini free tier is rate-limited; if you see `gemini_error: http 429`, set `GEMINI_MODEL=gemini-3.5-flash-lite`.
+> Live Gemini path tested end to end on 15 Dec 2026 (chat, shop photo, claim photo, all via Gemini; model gemini-3.8-flash). The Claude path is still tested against a mocked transport only. Both paths are also covered by tests against a **mocked HTTP transport** (request shape, forced tool use, validation, fallback). The Gemini free tier is rate-limited; if you see `gemini_error: http 429`, set `GEMINI_MODEL=gemini-3.5-flash-lite`.
 
 ---
 
@@ -113,7 +113,7 @@ flowchart LR
 - **The audit chain is tamper-evident, not tamper-proof.** It detects edited, reordered, truncated or wiped rows. Someone with write access to the database who recomputes every hash and the head anchor can still forge it; a real build would sign the head or ship it to write-once storage.
 - **Consent revoke after a policy exists keeps** the policy with its quote and risk passport, claims, and the baseline photo used for claim checks (legal retention), and stops all further use of settlement data. Audit entries keep the fields extracted during onboarding. Before a policy exists, revoke deletes answers, assessment and photos.
 - **Baseline photos have no cross-merchant duplicate check**, and a photo showing an extinguisher can earn the (bounded) discount. Real use would verify at the first survey.
-- **Live Gemini and Claude paths untested against the real APIs here** (mocked transport only). The top-right badge shows "DEGRADED" if a model call fails, and each chat bubble says which source answered. Offline mode is a rule-based parser, not AI.
+- **Live Gemini path tested end to end on 15 Dec 2026 (chat, shop photo, claim photo, all via Gemini; model gemini-3.8-flash). The Claude path is still tested against a mocked transport only.** The top-right badge shows "DEGRADED" if a model call fails, and each chat bubble says which source answered. Offline mode is a rule-based parser, not AI.
 - **Offline photo reading detects no objects.** It measures image quality and a crude clutter proxy only; hazards come from what the merchant says. With a key, the model reads the photo.
 - **Claims image checks are heuristics tuned on synthetic images.** They are screening signals, not fraud proof. In particular the "different premises" check is weak on this sample set (the drawn shops share a shelf layout), and the theft "shelves look unchanged" check is marginal on one drawn shop. Real use needs calibration on real claims photos.
 - **Perceptual hashes find re-used pictures, not edited ones.** Re-cropped or re-compressed duplicates may slip through.

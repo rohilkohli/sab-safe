@@ -25,7 +25,7 @@ ANTHROPIC_URL = os.getenv("DS_ANTHROPIC_URL", "https://api.anthropic.com")
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GEMINI_URL = os.getenv("DS_GEMINI_URL", "https://generativelanguage.googleapis.com")
-AI_TIMEOUT_S = float(os.getenv("DS_AI_TIMEOUT_S", "20"))
+AI_TIMEOUT_S = float(os.getenv("DS_AI_TIMEOUT_S", "40"))
 
 # Claims at or below this amount (INR) with clean evidence are recommended for fast-track.
 FAST_TRACK_LIMIT_INR = int(os.getenv("DS_FAST_TRACK_LIMIT_INR", "25000"))
