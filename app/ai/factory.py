@@ -8,7 +8,7 @@ from .anthropic_provider import ClaudeProvider
 from .base import Extraction, Provider, ProviderError
 from .offline_provider import OfflineProvider
 
-log = logging.getLogger("dukaan.ai")
+log = logging.getLogger("sabsafe.ai")
 
 
 class ResilientProvider:

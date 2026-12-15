@@ -1,4 +1,6 @@
-# Dukaan Suraksha
+# Sab Safe
+
+*Dukaan ka bima, apni zubaan mein.* (Shop insurance, in your own language.)
 
 **AI-built shop insurance for Soundbox merchants.** A merchant talks to the app in Hindi, Hinglish or English; the AI turns that into structured facts; the insurer's filed rate card sets the price; the AI can only *ask* for a risk loading inside the filed band; and a human decides every claim.
 
@@ -130,7 +132,7 @@ Covers: guardrail property test (2,000 random shops, NaN/inf requests), stock mo
 ## Record the demo video
 
 ```bash
-python scripts/record_demo.py                          # 2-minute walkthrough -> demo/dukaan-suraksha-demo.mp4
+python scripts/record_demo.py                          # 2-minute walkthrough -> demo/sab-safe-demo.mp4
 ANTHROPIC_API_KEY=... python scripts/record_demo.py    # the same, with the live model
 ```
 

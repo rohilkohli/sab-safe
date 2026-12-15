@@ -11,7 +11,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("DS_DATA_DIR", BASE_DIR / "data"))
 UPLOAD_DIR = DATA_DIR / "uploads"
-DB_PATH = DATA_DIR / "dukaan.db"
+DB_PATH = DATA_DIR / "sabsafe.db"
 WEB_DIR = BASE_DIR / "web"
 SAMPLES_DIR = WEB_DIR / "samples"
 

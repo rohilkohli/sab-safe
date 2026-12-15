@@ -1,4 +1,4 @@
-"""Dukaan Suraksha API (FastAPI).
+"""Sab Safe API (FastAPI).
 
 Flow: consent -> stock check -> hazards -> premises -> photo -> Risk Passport + quote -> simulated pay -> claims.
 Everything the AI reads is validated by code; price comes from the filed rate card plus a clamped loading.
@@ -75,10 +75,10 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     data_dir = Path(data_dir or config.DATA_DIR)
     upload_dir = data_dir / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
-    store = Store(data_dir / "dukaan.db")
+    store = Store(data_dir / "sabsafe.db")
     ai = provider or factory.get_provider()
     pilot.seed_simulated(store)
-    app = FastAPI(title="Dukaan Suraksha", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(title="Sab Safe", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.store, app.state.ai = store, ai
 
     # ----------------------------------------------------------------- helpers

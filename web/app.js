@@ -1,4 +1,4 @@
-/* Dukaan Suraksha prototype UI. Vanilla JS, no build step. All user text is escaped before insertion. */
+/* Sab Safe prototype UI. Vanilla JS, no build step. All user text is escaped before insertion. */
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -118,7 +118,8 @@ function renderHome(body) {
   body.innerHTML = `
     <div class="card" style="background:linear-gradient(135deg,#0e5a5a,#19807f);color:#e9fbf6;border:0">
       <div class="k" style="color:#a6d9cf">Shown on the Soundbox app</div>
-      <h3 style="font-size:20px;margin:4px 0 6px;color:#fff">Dukaan Suraksha</h3>
+      <h3 style="font-size:22px;margin:4px 0 2px;color:#fff">Sab Safe</h3>
+      <div style="color:#fde8c9;font-weight:600;margin-bottom:6px">Dukaan ka bima, apni zubaan mein.</div>
       <div>Cover for your shop, stock and staff in about two minutes. Speak in Hindi, Hinglish or English.</div>
     </div>
     <div class="k" style="margin:6px 2px">${esc(t("pick"))}</div>

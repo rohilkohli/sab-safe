@@ -1,10 +1,10 @@
-"""Record the Dukaan Suraksha walkthrough as an MP4.
+"""Record the Sab Safe walkthrough as an MP4.
 
     python scripts/record_demo.py                       # records in whatever AI mode the environment gives
     ANTHROPIC_API_KEY=sk-... python scripts/record_demo.py   # records with the live Claude model
 
 It starts its own server on a free port with a fresh database, drives the UI in a real browser with caption
-overlays, and writes demo/dukaan-suraksha-demo.mp4 (needs ffmpeg). The captions say which AI mode is running,
+overlays, and writes demo/sab-safe-demo.mp4 (needs ffmpeg). The captions say which AI mode is running,
 so a recording made without a key cannot be mistaken for a live-AI one.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ def wait_up(url: str, secs: int = 40) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "demo" / "dukaan-suraksha-demo.mp4"))
+    ap.add_argument("--out", default=str(ROOT / "demo" / "sab-safe-demo.mp4"))
     ap.add_argument("--width", type=int, default=1440)
     ap.add_argument("--height", type=int, default=900)
     ap.add_argument("--url", help="use an already running server instead of starting one")
@@ -92,9 +92,9 @@ def main() -> int:
                 pg.wait_for_timeout(1400)
 
             if mode["ai_core"]:
-                say(f"Dukaan Suraksha: shop insurance for Soundbox merchants. The AI is live: {mode['label']}. Synthetic merchants and data.", 4)
+                say(f"Sab Safe: shop insurance for Soundbox merchants. The AI is live: {mode['label']}. Synthetic merchants and data.", 4)
             else:
-                say("Dukaan Suraksha, recorded in OFFLINE-RULES mode (no API key): the top-right badge says 'not AI'. Re-record with a key for the live-AI version.", 5)
+                say("Sab Safe, recorded in OFFLINE-RULES mode (no API key): the top-right badge says 'not AI'. Re-record with a key for the live-AI version.", 5)
             say("A Delhi garment shop on the Soundbox app. The merchant picks Hindi.", 2.5)
             pg.click("[data-l=hi]")
             pg.wait_for_timeout(500)
