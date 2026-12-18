@@ -3,7 +3,8 @@
 The output is a ROUTE for a human, never a decision:
   fast_track  - evidence is clean and the amount is small: recommend same-day assessment
   needs_info  - one thing is missing or unclear: ask the claimant for exactly that
-  surveyor    - hard flag, several soft flags, or an amount above the fast-track limit
+  surveyor    - hard flag, several soft flags, an amount above the fast-track limit, or an amount above the
+                statutory line where a licensed surveyor is mandatory (Insurance Act s.64UM; configurable)
 Nothing is ever auto-rejected. Signals are screening evidence, not proof of fraud, and every
 signal says what it measured. Thresholds are prototype values to be tuned on real claims.
 """
@@ -158,8 +159,22 @@ def triage(*, loss_type: str, amount: float, description: str, claim_bytes: byte
     elif amount <= config.FAST_TRACK_LIMIT_INR:
         route, reason = "fast_track", f"Evidence is clean and the amount is within INR {config.FAST_TRACK_LIMIT_INR:,}. Recommend same-day assessment."
     else:
-        route, reason = "surveyor", f"Evidence is clean but the amount is above the INR {config.FAST_TRACK_LIMIT_INR:,} fast-track limit."
+        route, reason = "surveyor", (f"Evidence is clean but the amount is above the INR {config.FAST_TRACK_LIMIT_INR:,} fast-track limit. "
+                                     f"A licensed surveyor is not legally required below INR {config.SURVEYOR_MANDATORY_ABOVE_INR:,}, "
+                                     "so the insurer's claims officer can review the AI evidence pack.")
+
+    # Law, not preference: above the statutory line a licensed surveyor must assess the loss (Insurance Act s.64UM).
+    # The AI cannot lower this bar. It still prepares the evidence file, and any info requests above stay attached.
+    surveyor_mandatory = amount > config.SURVEYOR_MANDATORY_ABOVE_INR
+    if surveyor_mandatory and route != "surveyor":
+        route = "surveyor"
+        reason = (f"The amount is above INR {config.SURVEYOR_MANDATORY_ABOVE_INR:,}, so a licensed surveyor is required "
+                  f"(Insurance Act s.64UM). {reason}")
+    elif surveyor_mandatory:
+        reason = f"A licensed surveyor is required above INR {config.SURVEYOR_MANDATORY_ABOVE_INR:,} (Insurance Act s.64UM). {reason}"
 
     return {"route": route, "reason": reason, "signals": sigs, "evidence": ev, "requests": requests,
-            "fast_track_limit_inr": config.FAST_TRACK_LIMIT_INR, "human_review_required": True, "auto_reject": False,
+            "fast_track_limit_inr": config.FAST_TRACK_LIMIT_INR,
+            "surveyor_mandatory": surveyor_mandatory, "surveyor_mandatory_above_inr": config.SURVEYOR_MANDATORY_ABOVE_INR,
+            "human_review_required": True, "auto_reject": False,
             "dhash_int": h}

@@ -91,6 +91,14 @@ def test_levers_only_suggest_real_improvements():
     assert [l["feature"] for l in risk_model.levers(f2)] == ["extinguisher"]
 
 
+def test_illustrative_rate_card_sits_inside_public_price_range():
+    """Sanity anchor, not a filing. Public quotes in Dec 2026 for a INR 5 lakh shop policy ran INR 530 to 3,198 a year
+    (Digit from INR 530; ICICI Lombard from INR 250 for INR 3 lakh). A demo rate card far outside that would look made up."""
+    for trade in CARD.fire_per_mille:
+        out = ratecard.price(CARD, trade=trade, stock=400_000, fixtures=100_000, devices=0, staff=0, requested_loading=0.0)
+        assert 530 <= out["total"] <= 3198, (trade, out["total"])
+
+
 def test_score_is_finite_and_bounded():
     for rr in (0.3, 0.7, 1.0, 2.0, 10.0):
         assert 0 <= risk_model.suraksha_score(rr) <= 100

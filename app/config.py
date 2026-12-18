@@ -30,6 +30,13 @@ AI_TIMEOUT_S = float(os.getenv("DS_AI_TIMEOUT_S", "40"))
 # Claims at or below this amount (INR) with clean evidence are recommended for fast-track.
 FAST_TRACK_LIMIT_INR = int(os.getenv("DS_FAST_TRACK_LIMIT_INR", "25000"))
 
+# Above this amount (INR) a licensed surveyor is mandatory for a non-motor general-insurance claim
+# (Insurance Act s.64UM; IRDAI order under s.64UM(10): motor INR 50,000, other lines INR 1 lakh, as stated in
+# insurers' own surveyor policies, e.g. Universal Sompo, Feb 2025). The AI prepares the file; it cannot replace the
+# surveyor above this line. Confirm the exact figure for fire with the partner insurer (one trade report cites
+# INR 50,000 for fire and engineering), which is why it is configurable.
+SURVEYOR_MANDATORY_ABOVE_INR = int(os.getenv("DS_SURVEYOR_MANDATORY_ABOVE_INR", "100000"))
+
 # Pilot decision rule (from the pitch): >= 3% offer-to-paid proves the idea, < 1% kills it.
 PILOT_PROVE_AT = 0.03
 PILOT_KILL_BELOW = 0.01

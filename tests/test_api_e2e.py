@@ -228,3 +228,20 @@ def test_whole_journey_with_gemini_provider_on_mocked_transport(tmp_path):
         assert claim(c, pid, "fashion-corner_fire")["triage"]["route"] in {"fast_track", "needs_info", "surveyor"}
         entries = c.get("/api/audit").json()["entries"]
         assert any(e.get("payload", {}).get("source") == "gemini" for e in entries)
+
+
+def test_surveyor_is_mandatory_above_the_statutory_line_and_never_below_it(client, monkeypatch):
+    """Insurance Act s.64UM: a licensed surveyor is required above the IRDAI line. The AI cannot lower that bar."""
+    from app import config
+    sid, _ = onboard(client)
+    pid = buy(client, sid)
+    mid = claim(client, pid, f"{MID}_fire", amount=60000)               # above fast-track, below the statutory line
+    assert mid["triage"]["surveyor_mandatory"] is False
+    assert mid["triage"]["route"] == "surveyor" and "not legally required" in mid["triage"]["reason"]
+    big = claim(client, pid, f"{MID}_theft", loss="theft", amount=240000, desc="Shutter lock broken, stock stolen overnight")
+    assert big["triage"]["surveyor_mandatory"] is True and big["triage"]["route"] == "surveyor"
+    assert "s.64UM" in big["triage"]["reason"] and big["triage"]["auto_reject"] is False and big["triage"]["human_review_required"]
+    # the line is a setting, because insurers state it differently for fire (INR 1 lakh vs INR 50,000)
+    monkeypatch.setattr(config, "SURVEYOR_MANDATORY_ABOVE_INR", 50000)
+    again = claim(client, pid, "blurry_claim", amount=60000)
+    assert again["triage"]["surveyor_mandatory"] is True and again["triage"]["route"] == "surveyor"

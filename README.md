@@ -90,7 +90,19 @@ flowchart LR
   G --> AUD
 ```
 
-**Regulatory shape (as designed, not as certified).** Paytm Insurance Broking holds an IRDAI Direct (Life & General) broker licence; insurers underwrite and file rates; the platform distributes and assists. Premium is collected in full before cover starts (Insurance Act s.64VB), so monthly instalments are *not* modelled. DPDP-style consent and retention are implemented in the demo; a production build needs legal review for RBI/NPCI (payments, UPI AutoPay renewals), IRDAI (broker conduct, commission caps, grievance) and DPDP rules.
+**Regulatory shape (as designed, not as certified; public sources read on 18 Dec 2026).** This is research for a prototype, not legal advice. A production build needs legal review for RBI/NPCI (payments, renewals), IRDAI (broker conduct, commission caps, grievance) and DPDP.
+
+| Topic | What the sources say | What Sab Safe does |
+|---|---|---|
+| **Who sells** | Paytm Insurance Broking's IRDAI Direct (Life & General) broker licence was renewed for 17 Feb 2026 to 16 Feb 2029. Insurers underwrite. | The platform distributes and assists. Paytm carries no insurance risk. |
+| **Which product** | For shops with value at risk up to ₹5 crore, IRDAI's standard **Bharat Sookshma Udyam Suraksha** (in force since 1 Apr 2021) is the fire product. Bharat Laghu is for ₹5 to 50 crore, so it is not for micro shops. Existing package products keep fire as the compulsory section and add burglary, money, electronics and so on as optional sections. | Fire section = the standard product. Theft, devices, liability and staff accident are modelled as the insurer's package sections. |
+| **Price** | Fire has been detariffed since 2007. Each insurer files its own rates. | The AI never sets a price. It may only request a loading inside the filed band, enforced in code. The demo rates are illustrative, but a test keeps a ₹5 lakh policy inside the public ₹530 to ₹3,198 quote range. |
+| **Premium and "cover now"** | s.64VB: no risk without advance premium. The Dec 2025 amendment recognises online payment, and the insurer assumes risk once the money is credited to its bank account. | "Cover active now" in the demo is simulated. Live, it needs a same-day premium-flow agreement with the insurer. Monthly instalments are not modelled. |
+| **Surveyors** | s.64UM requires a licensed surveyor for larger claims. Insurers' own surveyor policies, citing IRDAI's order under s.64UM(10), put the line at ₹1 lakh for non-motor and ₹50,000 for motor. One trade report cites ₹50,000 for fire and engineering. | Above the line, triage always routes to a surveyor and says so (`surveyor_mandatory`). Below it, no surveyor is legally required, so photo-first triage can remove a visit there. The line is `DS_SURVEYOR_MANDATORY_ABOVE_INR`; confirm the fire figure with the partner insurer. |
+| **Data protection** | The DPDP Rules were notified on 13/14 Nov 2025. Notice and consent duties apply 18 months later, around May 2027. The older SPDI Rules apply meanwhile. | Purpose-limited, expiring, revocable consent is built to the DPDP model now, with an honest account of what a revoke can and cannot erase. |
+| **AI governance** | IRDAI set up a working group on AI governance on 17 Jun 2026 (explainability, audit, claims, fraud). I found no final IRDAI AI framework as of 18 Dec 2026. RBI issued responsible-AI guidance for regulated financial entities on 10 Dec 2026. | A human decides every claim. Every output has reason codes and a model version, and every action is in a hash-chained audit log. **Not done:** bias testing on real data and drift monitoring. |
+
+**Positioning, said plainly.** Paytm and PhonePe already list shop insurance as compare-and-buy. Sab Safe is not "shop insurance on Paytm". It is a different way to size, buy and claim it: by voice in the merchant's language, priced from settlement data inside the filed band, with photo-first claims.
 
 ---
 
@@ -120,6 +132,8 @@ flowchart LR
 - **EXIF is often stripped** by chat apps; missing EXIF is logged but not counted against a claim.
 - The **demo clock** on the claim form lets you test a claim 0, 30 or 120 days into the policy. It is a demo control, labelled as one.
 - Premium instalments, GST invoicing, endorsements, renewals, surveyor workflow and payouts are out of scope.
+- **Addressable market is an assumption.** Shops that borrowed against stock often already carry a lender-mandated fire policy (one study of loan-financed micro enterprises found 94% did). Existing cover is not screened out in the demo; the pilot must do that.
+- **Surveyor line is configurable, not settled.** See the regulatory table. Confirm the fire figure with the partner insurer before relying on it.
 - `GET /api/photos/{id}` serves claim photos by random id for the reviewer view; a real build needs authenticated, scoped access.
 - No logo or brand assets of Paytm or any insurer are used.
 
