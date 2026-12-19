@@ -41,6 +41,85 @@ const QR = {
   },
   premises: { hi: ["3 लोग हैं, रात को गार्ड नहीं", "अकेला हूँ, CCTV है"], hinglish: ["3 log hain, raat ko guard nahi", "Akela hoon, CCTV hai"], en: ["3 staff, no night guard", "Just me, CCTV yes"] },
 };
+/* Research-driven UI copy: say why each question is asked, say what the system is doing while it works (not a bare spinner),
+   and show a claim tracker with named steps. Three languages, same as the rest of the merchant screens. */
+const WHY = {
+  stock: {
+    hi: "क्यों पूछ रहे हैं: आपके Soundbox सेटलमेंट से माल का अंदाज़ा लगाया है। सही रकम से सही कवर मिलता है।",
+    hinglish: "Kyun pooch rahe hain: aapke Soundbox settlement se maal ka andaza lagaya hai. Sahi amount se sahi cover milta hai.",
+    en: "Why we ask: we estimated your stock from your Soundbox settlements. The right amount gives you the right cover.",
+  },
+  hazards: {
+    hi: "क्यों पूछ रहे हैं: गैस, एक्सटिंग्विशर और वायरिंग से आग का जोखिम बदलता है। इससे कीमत थोड़ी बदल सकती है, पर बीमा कंपनी की तय सीमा से ज़्यादा कभी नहीं।",
+    hinglish: "Kyun pooch rahe hain: gas, extinguisher aur wiring se aag ka risk badalta hai. Isse price thoda badal sakta hai, par insurer ki tay seema se zyada kabhi nahi.",
+    en: "Why we ask: gas, a fire extinguisher and wiring change your fire risk. It can nudge the price, never beyond the insurer's filed band.",
+  },
+  premises: {
+    hi: "क्यों पूछ रहे हैं: स्टाफ़ और रात की सुरक्षा से चोरी का जोखिम और स्टाफ़ कवर तय होता है।",
+    hinglish: "Kyun pooch rahe hain: staff aur raat ki suraksha se chori ka risk aur staff cover tay hota hai.",
+    en: "Why we ask: staff and night security shape your theft risk and the staff cover.",
+  },
+};
+const STATUS = {
+  msg: {
+    hi: ["आपका जवाब पढ़ रहे हैं…", "नियमों से मिला रहे हैं…", "अगला सवाल तैयार कर रहे हैं…"],
+    hinglish: ["Aapka jawab padh rahe hain…", "Rules se match kar rahe hain…", "Agla sawal taiyaar kar rahe hain…"],
+    en: ["Reading your answer…", "Checking it against the rules…", "Preparing your next question…"],
+  },
+  photo: {
+    hi: ["आपकी दुकान की फ़ोटो देख रहे हैं…", "सामान की भीड़ और फ़ोटो की क्वालिटी जाँच रहे हैं…", "आपका रिस्क पासपोर्ट बना रहे हैं…"],
+    hinglish: ["Aapki dukaan ki photo dekh rahe hain…", "Saman ki bheed aur photo quality jaanch rahe hain…", "Aapka Risk Passport bana rahe hain…"],
+    en: ["Looking at your shop photo…", "Checking clutter and photo quality…", "Building your Risk Passport…"],
+  },
+};
+function statusBubble(kind) {
+  const L = STATUS[kind][state.lang] || STATUS[kind].en;
+  return `<div class="msg a typing status" role="status" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="stat">${L.map(x => `<em>${esc(x)}</em>`).join("")}</span></div>`;
+}
+const MICTXT = {
+  idle: { hi: "बोलने के लिए माइक दबाएँ", hinglish: "Bolne ke liye mic dabayein", en: "Tap the mic to speak" },
+  live: { hi: "सुन रहे हैं… बोलिए", hinglish: "Sun rahe hain… boliye", en: "Listening… speak now" },
+};
+const TRK = {
+  filed: { hi: "क्लेम दर्ज हुआ", hinglish: "Claim darj hua", en: "Claim filed" },
+  ai: { hi: "AI ने फ़ोटो और जानकारी जाँची", hinglish: "AI ne photo aur jaankari jaanchi", en: "AI checked the photo and details" },
+  human: { hi: "बीमा कंपनी का व्यक्ति देख रहा है", hinglish: "Insurer ka insaan review kar raha hai", en: "A person at the insurer is reviewing it" },
+  surveyor_assigned: { hi: "सर्वेयर नियुक्त हुआ", hinglish: "Surveyor assign hua", en: "A surveyor is assigned" },
+  info_requested: { hi: "आपसे और जानकारी चाहिए", hinglish: "Aapse aur jaankari chahiye", en: "More information needed from you" },
+  decision: { hi: "फ़ैसला", hinglish: "Faisla", en: "Decision" },
+  approved: { hi: "भुगतान के लिए मंज़ूर", hinglish: "Payment ke liye manzoor", en: "Approved for payment" },
+  declined: { hi: "अस्वीकृत", hinglish: "Asweekrit", en: "Declined" },
+};
+function claimTracker(c) {
+  const L = k => (TRK[k] || TRK.decision)[state.lang] || TRK[k].en;
+  const st = c.status, decided = st === "approved" || st === "declined";
+  const mid = st === "surveyor_assigned" || st === "info_requested" ? st : "human";
+  const steps = [
+    { label: L("filed"), s: "done" },
+    { label: L("ai"), s: "done" },
+    { label: L(decided ? "human" : mid), s: decided ? "done" : st === "info_requested" ? "warn" : "now" },
+    { label: decided ? L(st) : L("decision"), s: decided ? (st === "approved" ? "good" : "bad") : "todo" },
+  ];
+  const mark = (x, i) => x.s === "done" || x.s === "good" ? "✓" : x.s === "bad" ? "✕" : x.s === "warn" ? "!" : String(i + 1);
+  const note = c.decision && c.decision.note ? `<div class="trk-note">“${esc(c.decision.note)}”</div>` : "";
+  return `<ol class="trk" aria-label="Claim progress">${steps.map((x, i) => `<li class="${x.s}"><span class="tdot">${mark(x, i)}</span><span class="tl">${esc(x.label)}</span></li>`).join("")}</ol>${note}`;
+}
+function countUp(el, from, to) {
+  if (!el || from === to || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  const t0 = performance.now(), dur = 450;
+  const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = inr(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+function knowSheet(q) {
+  const covered = q.lines.map(l => `<li>${esc(LINE[l.key])}${l.sum_insured ? ` <span class="muted">up to <span class="num">${inr(l.sum_insured)}</span></span>` : ""}</li>`).join("");
+  const row = (cls, icon, title, body) => `<div class="krow"><span class="kic ${cls}" aria-hidden="true">${icon}</span><div><b>${title}</b>${body}</div></div>`;
+  return `<details class="card know" open><summary><h3>Know your policy · one page</h3><span class="chip mute" style="margin:0">plain words</span></summary>
+    ${row("g", "✓", "What is covered", `<ul>${covered}</ul>`)}
+    ${row("r", "✕", "What is not covered", `<ul><li>Normal wear and tear, and slow damage over time</li><li>Losses caused on purpose</li><li>Anything the insurer's final policy wording lists as an exclusion</li></ul>`)}
+    ${row("b", "→", "How to claim", `<div class="small">Tap <b>File a claim</b>, add a photo and a few words. The AI sorts the file. A person at the insurer decides, and the AI never rejects a claim. Large claims, above the legal limit, are assessed by a licensed surveyor.</div>`)}
+    ${row("a", "?", "Questions or complaints", `<div class="small">Start with the insurer's grievance officer. The real policy names the contact and the next step if you are not satisfied.</div>`)}
+    <div class="tiny muted" style="margin-top:8px">Modelled on the one-page “Know your policy” sheet that IRDAI requires for health and life insurance. Illustrative wording for this demo, not the insurer's policy document.</div></details>`;
+}
 const LINE = { fire: "Fire & allied perils (stock + fixtures)", burglary: "Burglary & theft (stock)", devices: "Electronics & Soundbox devices", accident: "Staff accident cover", liability: "Public liability (₹5 lakh)" };
 const TRADE = { kirana: "General store", sweets: "Sweet shop", electronics: "Electronics", pharmacy: "Pharmacy", garments: "Garments" };
 const COLORS = { kirana: "#0a4aa3", sweets: "#c7701b", electronics: "#5b4bc4", pharmacy: "#1f9254", garments: "#b13a7a" };
@@ -99,6 +178,7 @@ function resetJourney() {
 
 /* ---------------------------------------------------------------- journey router */
 function render() {
+  if (state.trkTimer) { clearInterval(state.trkTimer); state.trkTimer = null; }
   const body = $("#phoneBody"), foot = $("#phoneFoot");
   foot.classList.add("hide"); foot.innerHTML = "";
   const s = state.s;
@@ -191,14 +271,17 @@ function renderChat(body, foot) {
     <div class="card"><div class="row between"><span class="k">Soundbox settlements, last 26 weeks</span><span class="chip mute" style="margin:0">synthetic</span></div>
       ${pre ? sparkline(pre.settlement.weekly) : ""}
       <div class="small muted">Typical day ${pre ? inr(pre.settlement.typical_daily) : ""} · estimated stock ${pre ? inr(pre.stock_estimate.low) + " – " + inr(pre.stock_estimate.high) : ""}</div></div>
-    <div id="msgs">${state.chat.map(m => `<div class="msg ${m.role}">${esc(m.text)}</div>${m.role === "u" && m.info ? understoodChips(m.info) : ""}`).join("")}${state.busy ? `<div class="msg a typing"><i></i><i></i><i></i></div>` : ""}</div>`;
+    <div id="msgs">${state.chat.map(m => `<div class="msg ${m.role}">${esc(m.text)}</div>${m.role === "u" && m.info ? understoodChips(m.info) : ""}`).join("")}${state.busy ? statusBubble("msg") : ""}</div>`;
   const qr = (QR[s.step] || {})[state.lang] || [];
+  const why = (WHY[s.step] || {})[state.lang];
   foot.classList.remove("hide");
   foot.innerHTML = `
+    ${why ? `<div class="why" data-t="why"><span class="wi" aria-hidden="true">i</span><span>${esc(why)}</span></div>` : ""}
     <div class="chips">${qr.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
-    <div class="inputrow"><input type="text" id="chatIn" data-t="chat" placeholder="${esc(t("type"))}" autocomplete="off" ${state.busy ? "disabled" : ""}>
-      <button class="mic ${state.rec ? "rec" : ""}" id="micBtn" title="Speak (browser speech recognition)" aria-label="Speak">🎙</button>
-      <button class="btn" id="sendBtn" ${state.busy ? "disabled" : ""}>${esc(t("send"))}</button></div>`;
+    <div class="inputrow"><button class="mic" id="micBtn" title="${esc(MICTXT.idle[state.lang] || MICTXT.idle.en)}" aria-label="${esc(MICTXT.idle[state.lang] || MICTXT.idle.en)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></button>
+      <input type="text" id="chatIn" data-t="chat" placeholder="${esc(t("type"))}" autocomplete="off" ${state.busy ? "disabled" : ""}>
+      <button class="btn" id="sendBtn" ${state.busy ? "disabled" : ""}>${esc(t("send"))}</button></div>
+    <div class="mic-hint" id="micHint" aria-live="polite">${esc(MICTXT.idle[state.lang] || MICTXT.idle.en)}</div>`;
   const input = $("#chatIn", foot);
   const send = () => { const v = input.value.trim(); if (v) sendMessage(v); };
   $("#sendBtn", foot).onclick = send;
@@ -213,7 +296,8 @@ function setupMic(btn, input, send) {
   if (!SR) { btn.title = "Voice input needs a browser with speech recognition (Chrome)"; btn.onclick = () => toast("Voice input needs Chrome or another browser with speech recognition."); return; }
   btn.onclick = () => {
     const r = new SR(); r.lang = state.s.language === "en" ? "en-IN" : "hi-IN"; r.interimResults = false;
-    r.onstart = () => btn.classList.add("rec"); r.onend = () => btn.classList.remove("rec");
+    const hint = $("#micHint"), say = k => { if (hint) hint.textContent = MICTXT[k][state.lang] || MICTXT[k].en; };
+    r.onstart = () => { btn.classList.add("rec"); say("live"); }; r.onend = () => { btn.classList.remove("rec"); say("idle"); };
     r.onresult = e => { input.value = e.results[0][0].transcript; send(); };
     r.onerror = () => toast("Could not hear you. Please try again or type.");
     r.start();
@@ -243,7 +327,7 @@ function renderPhoto(body) {
       <label class="btn ghost block" style="text-align:center;margin-top:8px;display:block">${esc(t("upload"))}<input type="file" id="fileIn" accept="image/jpeg,image/png,image/webp" class="sr"></label>
       <button class="btn alt block" id="skipPhoto" style="margin-top:8px">${esc(t("skip"))}</button></div>`;
   const go = async (form) => {
-    body.innerHTML = `<div class="card"><h3>Reading your photo…</h3><div class="typing msg a"><i></i><i></i><i></i></div></div>`;
+    body.innerHTML = `<div class="card"><h3>Reading your photo…</h3>${statusBubble("photo")}</div>`;
     try { state.s = await api(`/sessions/${state.s.id}/photo`, { method: "POST", form }); state.whatif = {}; state.whatifRes = null; }
     catch (e) { toast(e.message); }
     await refreshAudit(); render();
@@ -288,19 +372,21 @@ function renderReview(body) {
     ${p.advice.length ? `<div class="card"><h3>What if I fix this?</h3><div class="muted small">Tick what you could do. The score and price update; nothing is bought.</div>
       ${p.advice.map(a => `<label class="toggle"><input type="checkbox" data-w="${WHATIF_KEY[a.feature]}" ${state.whatif[WHATIF_KEY[a.feature]] ? "checked" : ""}><span style="flex:1">${esc(adviceTxt(a))}</span><span class="chip good" style="margin:0">risk −${a.risk_reduction_pct}%</span></label>`).join("")}
       <div id="whatifOut" class="small" style="margin-top:8px">${w ? whatifText(w, p, q) : ""}</div></div>` : ""}
+    ${knowSheet(q)}
     <div class="card"><h3>Your quote</h3>
       <div class="small muted" style="margin-bottom:6px">${esc(q.rate_card.insurer)} · rate card ${esc(q.rate_card.version)}</div>
-      ${q.lines.map(l => `<div class="qline"><span>${esc(LINE[l.key])}${l.sum_insured ? `<br><span class="muted tiny">Sum insured ${inr(l.sum_insured)}</span>` : ""}</span><b>${inr(l.premium)}</b></div>`).join("")}
-      <div class="qline"><span>Base premium (filed rates)</span><b>${inr(q.subtotal)}</b></div>
-      <div class="qline"><span>Risk loading ${pct(g.applied, 1)}${g.clamped ? ` <span class="chip warn" style="margin:0 0 0 4px">capped by filed band</span>` : ""}</span><b>${inr(q.loading_amount)}</b></div>
-      <div class="qline"><span>GST 18%</span><b>${inr(q.gst)}</b></div>
+      ${q.lines.map(l => `<div class="qline"><span>${esc(LINE[l.key])}${l.sum_insured ? `<br><span class="muted tiny">Sum insured ${inr(l.sum_insured)}</span>` : ""}</span><b class="num">${inr(l.premium)}</b></div>`).join("")}
+      <div class="qline"><span>Base premium (filed rates)</span><b class="num">${inr(q.subtotal)}</b></div>
+      <div class="qline"><span>Risk loading ${pct(g.applied, 1)}${g.clamped ? ` <span class="chip warn" style="margin:0 0 0 4px">capped by filed band</span>` : ""}</span><b class="num">${inr(q.loading_amount)}</b></div>
+      <div class="qline"><span>GST 18%</span><b class="num">${inr(q.gst)}</b></div>
       ${meter(g)}
       <div class="muted tiny">The AI can only <i>ask</i> for a loading. The insurer's filed band decides how much is applied.</div>
-      ${q.peak_topup ? `<label class="toggle" style="margin-top:10px"><input type="checkbox" id="peak" ${state.peak ? "checked" : ""}><span style="flex:1">Festival-season top-up: extra ${inr(q.peak_topup.extra_sum_insured)} stock cover for 60 days<br><span class="muted tiny">your sales spike ${(b.settlement.peak_ratio).toFixed(2)}× in peak weeks</span></span><b>${inr(q.peak_topup.premium)}</b></label>` : ""}
+      ${q.peak_topup ? `<label class="toggle" style="margin-top:10px"><input type="checkbox" id="peak" ${state.peak ? "checked" : ""}><span style="flex:1">Festival-season top-up: extra ${inr(q.peak_topup.extra_sum_insured)} stock cover for 60 days<br><span class="muted tiny">your sales spike ${(b.settlement.peak_ratio).toFixed(2)}× in peak weeks</span></span><b class="num">${inr(q.peak_topup.premium)}</b></label>` : ""}
       <div class="qtotal"><span>Total for 1 year</span><span data-t="total">${inr(total)}</span></div>
       <div class="muted tiny">≈ ${inr(total / 12)} a month. Premium is collected in full, in advance, before cover starts.</div>
       <button class="btn block" id="payBtn" data-t="pay" style="margin-top:12px">${esc(t("pay"))} · ${inr(total)}</button>
       <div class="banner sim" style="margin:10px 0 0">Simulated payment. No money moves in this demo.</div></div>`;
+  countUp($('[data-t="total"]', body), state.lastTotal || 0, total); state.lastTotal = total;
   $$("input[data-w]", body).forEach(i => i.onchange = async () => {
     state.whatif[i.dataset.w] = i.checked;
     try { state.whatifRes = await api(`/sessions/${state.s.id}/whatif`, { method: "POST", json: { extinguisher: false, wiring_fixed: false, night_cover: false, tidy: false, ...state.whatif } }); } catch (e) { toast(e.message); }
@@ -315,7 +401,7 @@ function renderReview(body) {
 }
 function whatifText(w, p, q) {
   const move = `Score <b>${p.score} → ${w.score}</b> (${esc(w.band)})`;
-  if (w.saving > 0) return `${move} · Premium <b>${inr(q.total)} → ${inr(w.total)}</b> <span class="chip good" style="margin:0">save ${inr(w.saving)} / year</span>`;
+  if (w.saving > 0) return `${move} · Premium <b class="num">${inr(q.total)} → ${inr(w.total)}</b> <span class="chip good" style="margin:0">save ${inr(w.saving)} / year</span>`;
   if (w.clamped) return `${move} · Premium unchanged at ${inr(q.total)}. The model still asks for ${pct(w.requested_loading)}, above the filed ceiling, so the price stays at the ceiling until the request falls below it.`;
   return `${move} · Premium ${inr(w.total)}.`;
 }
@@ -337,11 +423,11 @@ function renderPolicy(body) {
     <div class="card policy"><div class="k">Shop policy (demo)</div><h3 style="font-size:20px;color:#fff;margin:2px 0 8px" class="mono" data-t="policy-id">${esc(pol.id)}</h3>
       <div class="row between"><span>${esc(s.merchant.name)}</span><span>${esc(s.merchant.city)}</span></div>
       <hr style="border:0;border-top:1px solid #ffffff33;margin:10px 0">
-      <div class="row between"><span class="k">Starts</span><b>${esc(pol.start_at.replace("T", " "))}</b></div>
-      <div class="row between"><span class="k">Ends</span><b>${esc(pol.end_at.slice(0, 10))}</b></div>
-      <div class="row between"><span class="k">Fire cover</span><b>${inr(lines.fire)}</b></div>
-      <div class="row between"><span class="k">Burglary cover</span><b>${inr(lines.burglary)}</b></div>
-      <div class="row between"><span class="k">Premium paid</span><b>${inr(pol.total_paid)}</b></div>
+      <div class="row between"><span class="k">Starts</span><b class="num">${esc(pol.start_at.replace("T", " "))}</b></div>
+      <div class="row between"><span class="k">Ends</span><b class="num">${esc(pol.end_at.slice(0, 10))}</b></div>
+      <div class="row between"><span class="k">Fire cover</span><b class="num">${inr(lines.fire)}</b></div>
+      <div class="row between"><span class="k">Burglary cover</span><b class="num">${inr(lines.burglary)}</b></div>
+      <div class="row between"><span class="k">Premium paid</span><b class="num">${inr(pol.total_paid)}</b></div>
       ${state.payment ? `<div class="tiny" style="margin-top:8px;color:#a9d4f5">${esc(state.payment.note)} Ref <span class="mono">${esc(state.payment.ref)}</span></div>` : ""}</div>
     <button class="btn block" id="fileClaim" data-t="file-claim">File a claim</button>
     <button class="btn ghost block" id="revokeBtn" style="margin-top:8px">Withdraw my consent</button>
@@ -409,7 +495,8 @@ function renderClaimResult(body) {
   const c = state.claimResult, tr = c.triage;
   body.innerHTML = `
     <div class="row between"><h3>Claim ${esc(c.id)}</h3><button class="chip" id="backPol" style="margin:0">← Policy</button></div>
-    <div class="card" style="margin-top:8px"><div class="k">AI triage recommends</div><div style="margin:6px 0"><span class="route ${tr.route}" data-t="route">${ROUTE[tr.route]}</span></div>
+    <div class="card" style="margin-top:8px"><div class="k">Where your claim is</div><div id="trackerBox" data-t="tracker">${claimTracker(c)}</div></div>
+    <div class="card"><div class="k">AI triage recommends</div><div style="margin:6px 0"><span class="route ${tr.route}" data-t="route">${ROUTE[tr.route]}</span></div>
       <div class="small">${esc(tr.reason)}</div>
       ${tr.requests.length ? tr.requests.map(r => `<div class="flag" style="margin-top:8px"><b>We need from you:</b> ${esc(r)}</div>`).join("") : ""}</div>
     <div class="photos">${c.baseline_url ? `<figure><img src="${esc(c.baseline_url)}" alt="Onboarding photo"><figcaption>Onboarding photo</figcaption></figure>` : ""}<figure><img src="${esc(c.photo_url)}" alt="Claim photo"><figcaption>Claim photo</figcaption></figure></div>
@@ -418,6 +505,12 @@ function renderClaimResult(body) {
     <div class="banner ok"><b>Never auto-rejected.</b> A human reviewer makes every decision.</div>
     <button class="btn block" id="toReviewer" data-t="to-reviewer">Open in reviewer console</button>
     <button class="btn ghost block" id="another" style="margin-top:8px">File another claim</button>`;
+  // keep the tracker honest: ask the server for the claim's real status, now and every few seconds while this screen is open
+  const refreshTracker = async () => {
+    if (document.hidden || state.tab !== "journey" || state.claimResult !== c) return;
+    try { const f = await api(`/claims/${c.id}`); c.status = f.status; c.decision = f.decision; const box = $("#trackerBox"); if (box) box.innerHTML = claimTracker(c); } catch { /* keep the last known state */ }
+  };
+  refreshTracker(); state.trkTimer = setInterval(refreshTracker, 4000);
   $("#backPol", body).onclick = () => { state.claimMode = false; state.claimResult = null; render(); };
   $("#another", body).onclick = () => { state.claimResult = null; render(); };
   $("#toReviewer", body).onclick = () => { state.selClaim = c.id; setTab("reviewer"); };
@@ -528,7 +621,7 @@ function renderClaimDetail(c) {
   const tr = c.triage, ev = tr.evidence, dec = c.decision;
   el.innerHTML = `
     <div class="row between"><h2>${esc(c.id)} · ${esc(c.merchant_name)}</h2><span class="route ${tr.route}">${ROUTE[tr.route]}</span></div>
-    <div class="muted small">${esc(c.loss_type)} claim for <b>${inr(c.amount)}</b> · filed ${esc(c.created_at.replace("T", " "))}${tr.demo_days_elapsed ? ` · demo clock +${tr.demo_days_elapsed} days` : ""}</div>
+    <div class="muted small">${esc(c.loss_type)} claim for <b class="num">${inr(c.amount)}</b> · filed ${esc(c.created_at.replace("T", " "))}${tr.demo_days_elapsed ? ` · demo clock +${tr.demo_days_elapsed} days` : ""}</div>
     <p style="background:#eef4fa;border-radius:12px;padding:10px 12px;margin:10px 0">“${esc(c.description || "(no description)")}”</p>
     <div class="photos${c.baseline_url ? " three" : ""}" id="photoRow" ${c.baseline_url ? "" : 'style="max-width:560px"'}>${c.baseline_url ? `<figure><img src="${esc(c.baseline_url)}" alt=""><figcaption>Onboarding photo</figcaption></figure>` : ""}<figure><img src="${esc(c.photo_url)}" alt=""><figcaption>Claim photo</figcaption></figure></div>
     <h3 style="margin:16px 0 6px">AI triage: ${esc(tr.reason)}</h3>

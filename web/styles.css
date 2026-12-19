@@ -1,10 +1,15 @@
-/* Sab Safe prototype. Fonts: Noto Sans Devanagari (SIL OFL 1.1), self-hosted. */
-@font-face{font-family:"Noto Sans Devanagari";font-weight:400;font-display:swap;src:url(fonts/noto-sans-devanagari-devanagari-400-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
-@font-face{font-family:"Noto Sans Devanagari";font-weight:600;font-display:swap;src:url(fonts/noto-sans-devanagari-devanagari-600-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
-@font-face{font-family:"Noto Sans Devanagari";font-weight:700;font-display:swap;src:url(fonts/noto-sans-devanagari-devanagari-700-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
-@font-face{font-family:"Noto Sans Devanagari";font-weight:400;font-display:swap;src:url(fonts/noto-sans-devanagari-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Noto Sans Devanagari";font-weight:600;font-display:swap;src:url(fonts/noto-sans-devanagari-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Noto Sans Devanagari";font-weight:700;font-display:swap;src:url(fonts/noto-sans-devanagari-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Sab Safe prototype. Fonts, self-hosted (SIL OFL 1.1): Poppins (headings, buttons, big numbers), Hind (body, Hindi + English), Inter digits only (aligned rupee figures). */
+@font-face{font-family:"Poppins";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/poppins-devanagari-600-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09}
+@font-face{font-family:"Poppins";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/poppins-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Poppins";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/poppins-devanagari-700-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09}
+@font-face{font-family:"Poppins";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/poppins-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hind";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/hind-devanagari-400-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09}
+@font-face{font-family:"Hind";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/hind-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hind";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/hind-devanagari-500-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09}
+@font-face{font-family:"Hind";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/hind-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hind";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/hind-devanagari-600-normal.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09}
+@font-face{font-family:"Hind";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/hind-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Figures";font-weight:400 700;font-style:normal;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2");unicode-range:U+0025,U+002B-002E,U+0030-0039,U+2212}
 
 :root{
   /* Look: navy + sky-blue on a cool white canvas, a common fintech-app palette. Colours only, no third-party logo or wordmark. */
@@ -18,7 +23,19 @@
   --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"DejaVu Sans Mono",monospace;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+:root{
+  /* Type system. Hindi is a tall script, so body line-height is 1.6 and headings never go below 1.3 (matras clip otherwise).
+     Poppins and Hind both carry Devanagari and Latin, so a mixed Hinglish line stays in one family. */
+  --font-ui:"Hind",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:"Poppins","Hind",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-num:"Figures","Hind",system-ui,sans-serif;   /* equal-width digits so rupee amounts line up in a column */
+}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--font-ui);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,.brand,.btn,nav button,.who,.k,.badge,.route,.verdict,.qtotal,.score b,.ring .n b,.toast{font-family:var(--font-display)}
+h1,h2,h3,h4{line-height:1.3;letter-spacing:-.005em}
+.num{font-family:var(--font-num);font-feature-settings:"tnum" 1,"lnum" 1;font-weight:600;letter-spacing:0}
+.msg{line-height:1.7}
+.btn{letter-spacing:.005em}
 body{background:linear-gradient(180deg,#dff3fc 0,var(--paper) 360px),var(--paper);min-height:100vh}
 button{font:inherit;cursor:pointer}
 h1,h2,h3,h4{margin:0;line-height:1.2}
@@ -194,6 +211,60 @@ body.rec .hood{max-height:calc(100vh - 200px)}
 body.rec main{padding-bottom:110px}
 body.rec .foot{display:none}
 
+/* ---------- research-driven pieces: why-we-ask, voice-first mic, live status, claim tracker, know-your-policy */
+.why{display:flex;gap:8px;align-items:flex-start;background:var(--teal-soft);border:1px solid #bfe6f6;border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.5;color:var(--teal)}
+.why .wi{flex:none;width:18px;height:18px;border-radius:50%;background:var(--teal);color:#fff;font:700 11px/18px var(--font-display);text-align:center;margin-top:2px}
+.inputrow{gap:10px}
+.mic{position:relative;width:52px;height:52px;border:0;border-radius:50%;background:var(--accent);color:var(--teal);display:grid;place-items:center;flex:none;box-shadow:0 6px 16px -6px rgba(0,186,242,.8);transition:transform .1s}
+.mic:active{transform:scale(.95)}
+.mic:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.mic::before,.mic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;pointer-events:none}
+.mic.rec{background:#ffe3e3;color:#b3261e;box-shadow:none;animation:none}
+.mic.rec::before,.mic.rec::after{border-color:#e5484d;animation:ripple 1.5s ease-out infinite}
+.mic.rec::after{animation-delay:.75s}
+@keyframes ripple{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+.mic-hint{margin-top:6px;text-align:center;font-size:12px;color:var(--muted)}
+.typing.status{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.typing.status .dots{display:inline-flex;gap:4px;flex:none}
+.stat{display:grid;min-height:1.5em}
+.stat em{grid-area:1/1;font-style:normal;font-size:13px;color:var(--muted);opacity:0;animation:stat 3.6s ease-in-out infinite}
+.stat em:nth-child(2){animation-delay:1.2s}.stat em:nth-child(3){animation-delay:2.4s}
+@keyframes stat{0%{opacity:0;transform:translateY(5px)}8%,30%{opacity:1;transform:none}38%,100%{opacity:0;transform:translateY(-4px)}}
+.trk{list-style:none;margin:10px 0 0;padding:0;position:relative}
+.trk li{position:relative;display:flex;gap:12px;align-items:flex-start;padding:0 0 16px 0;font-size:14px}
+.trk li:last-child{padding-bottom:0}
+.trk li:not(:last-child)::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}
+.trk li.done:not(:last-child)::before,.trk li.good:not(:last-child)::before{background:var(--accent)}
+.trk .tdot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--font-display);background:#fff;border:2px solid var(--line);color:var(--muted)}
+.trk .tl{padding-top:3px;line-height:1.4}
+.trk li.todo .tl{color:var(--muted)}
+.trk li.done .tdot{background:var(--accent);border-color:var(--accent);color:var(--teal)}
+.trk li.good .tdot{background:var(--good);border-color:var(--good);color:#fff}
+.trk li.bad .tdot{background:var(--bad);border-color:var(--bad);color:#fff}
+.trk li.warn .tdot{background:#fdebd0;border-color:var(--saffron);color:#7a4300}
+.trk li.now .tdot{border-color:var(--accent);color:var(--teal);box-shadow:0 0 0 4px var(--accent-soft);animation:nowp 1.8s ease-in-out infinite}
+.trk li.now .tl,.trk li.good .tl,.trk li.bad .tl{font-weight:600}
+@keyframes nowp{50%{box-shadow:0 0 0 7px rgba(0,186,242,.12)}}
+.trk-note{margin:10px 0 0 40px;padding:8px 10px;background:#eef4fa;border-radius:10px;font-size:13px}
+.know{padding:0}
+.know summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;cursor:pointer;list-style:none}
+.know summary::-webkit-details-marker{display:none}
+.know summary h3{margin:0}
+.know summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 3px 6px;flex:none;transition:transform .15s}
+.know[open] summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.know > .krow,.know > .tiny{margin-left:14px;margin-right:14px}
+.know > .tiny{margin-bottom:14px}
+.krow{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.krow>div>b{display:block;margin-bottom:2px;font-family:var(--font-display);font-size:13.5px;font-weight:600}
+.krow ul{margin:0;padding-left:18px}
+.kic{flex:none;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font:700 14px var(--font-display)}
+.kic.g{background:#dff5e8;color:#1a6b43}.kic.r{background:#f8dede;color:#8a2020}.kic.b{background:var(--accent-soft);color:var(--teal)}.kic.a{background:#fdebd0;color:#7a4300}
+@media (prefers-reduced-motion:reduce){
+  .stat em{animation:none}.stat em:first-child{opacity:1}
+  .mic.rec::before,.mic.rec::after,.trk li.now .tdot,.typing i,.pipe span.fresh{animation:none}
+  *{scroll-behavior:auto!important}
+}
+
 /* ---------- phone width: tabs move to a bottom bar, like a typical payments app */
 @media(max-width:700px){
   nav{position:fixed;left:0;right:0;bottom:0;margin:0;gap:2px;background:#fff;border-top:1px solid var(--line);z-index:30;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 22px -12px rgba(0,46,110,.3)}
@@ -201,6 +272,7 @@ body.rec .foot{display:none}
   nav button.on{background:var(--teal-soft);color:var(--teal);box-shadow:inset 0 3px 0 var(--accent)}
   nav button:not(.on):hover{background:var(--teal-soft);color:var(--teal)}
   body{padding-bottom:78px}
+  .phone{height:calc(100vh - 205px);height:calc(100dvh - 205px);min-height:560px}   /* keep the chat input clear of the bottom tab bar */
   .toast,.cap{bottom:90px}
   .brand{font-size:17px}
 }

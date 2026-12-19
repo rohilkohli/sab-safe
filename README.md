@@ -163,6 +163,21 @@ It starts its own server with a fresh database, drives the UI in a real browser 
 
 ---
 
+## UI choices, and the research behind them
+
+Dated 19 Dec 2026. Each choice below came from published UX research, not taste.
+
+| Choice | Why |
+| --- | --- |
+| Voice first: a large mic, spoken replies, a visible "listening" state | Microsoft Research's study of low-literacy users found nobody completed a banking task on a text interface, while 72% did with spoken dialog and 100% with a graphical UI (Medhi et al., ToCHI). |
+| One question at a time, with a "why we ask this" line | Insurance UX guidance: ask only what prices the risk, and explain each sensitive question. |
+| Live status text instead of a spinner ("Checking it against the rules...") | Smashing Magazine, May 2026: say how the system is working on the problem, not just that it is busy. |
+| "Know your policy" page before payment: covered, not covered, how to claim, who to complain to | Modelled on the one-page Customer Information Sheet IRDAI requires for health and life policies. That sheet is not a fire-policy requirement, and the wording here is illustrative. |
+| Claim tracker with named steps that updates when a person decides | Insurance UX guidance: opaque claim status is a top pain point; show named next steps. |
+| Poppins (headings, buttons) and Hind (body), both with Devanagari and Latin; line-height 1.6 | Material Design lists Hindi as a tall script that needs extra line height. Poppins and Hind are by the same foundry and carry both scripts. |
+| Inter digits only, for rupee amounts | Neither Poppins nor Hind has equal-width digits, so amounts would not line up in a column. |
+| Motion respects `prefers-reduced-motion` | Accessibility baseline. |
+
 ## Pilot (proposed)
 
 45 days, about 5,000 merchants shown the offer in one or two cities, holdout merchants see nothing. **One metric:** offer-to-paid conversion. **Rule, fixed beforehand:** PROVE if ≥3% with a 95% lower bound ≥1%; KILL if <1%; otherwise ITERATE; fewer than 1,000 offers is *insufficient sample*. Also watched: share of claims fast-tracked, surveyor rate, complaints.
@@ -180,11 +195,11 @@ app/
   store.py               SQLite: sessions, consents, hash-chained audit, photos, policies, claims, events
   pilot.py               pilot metric, Wilson interval, decision rule, simulated cohort
   synthetic.py           five merchant personas and deterministic settlement series
-web/                     single-page UI (vanilla JS), sample photos, Noto Sans Devanagari (SIL OFL)
+web/                     single-page UI (vanilla JS), sample photos, Poppins, Hind and Inter digits (SIL OFL)
 scripts/                 make_sample_images.py, record_demo.py
 tests/                   pytest suite
 ```
 
 ## Licences
 
-Code: no licence is set yet; add one before making the repo public if you want others to reuse it. Fonts in `web/fonts/` are Noto Sans Devanagari under the SIL Open Font License 1.1 (`web/fonts/OFL-NotoSansDevanagari.txt`).
+Code: no licence is set yet; add one before making the repo public if you want others to reuse it. Fonts in `web/fonts/` are Poppins, Hind and Inter (digits only) under the SIL Open Font License 1.1 (`web/fonts/OFL-Poppins.txt`, `OFL-Hind.txt`, `OFL-Inter.txt`).
