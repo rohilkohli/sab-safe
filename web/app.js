@@ -43,7 +43,7 @@ const QR = {
 };
 const LINE = { fire: "Fire & allied perils (stock + fixtures)", burglary: "Burglary & theft (stock)", devices: "Electronics & Soundbox devices", accident: "Staff accident cover", liability: "Public liability (₹5 lakh)" };
 const TRADE = { kirana: "General store", sweets: "Sweet shop", electronics: "Electronics", pharmacy: "Pharmacy", garments: "Garments" };
-const COLORS = { kirana: "#0e5a5a", sweets: "#c7701b", electronics: "#3b6ea8", pharmacy: "#2e8b57", garments: "#9b3d78" };
+const COLORS = { kirana: "#0a4aa3", sweets: "#c7701b", electronics: "#5b4bc4", pharmacy: "#1f9254", garments: "#b13a7a" };
 const WHATIF_KEY = { extinguisher: "extinguisher", wiring_concern: "wiring_fixed", night_cover: "night_cover", clutter: "tidy" };
 const PURPOSE_NAME = { settlement_read: "Read settlements", ai_assess: "AI understands my answers", photo_ai: "AI reads my shop photos" };
 
@@ -120,10 +120,10 @@ function render() {
 /* ---------------------------------------------------------------- home */
 function renderHome(body) {
   body.innerHTML = `
-    <div class="card" style="background:linear-gradient(135deg,#0e5a5a,#19807f);color:#e9fbf6;border:0">
-      <div class="k" style="color:#a6d9cf">Shown on the Soundbox app</div>
+    <div class="card" style="background:linear-gradient(135deg,#002e6e 0,#0a4aa3 70%,#0b6bd1 100%);color:#e6f1ff;border:0;border-top:4px solid #00baf2">
+      <div class="k" style="color:#a9d4f5">Shown on the Soundbox app</div>
       <h3 style="font-size:22px;margin:4px 0 2px;color:#fff">Sab Safe</h3>
-      <div style="color:#fde8c9;font-weight:600;margin-bottom:6px">Dukaan ka bima, apni zubaan mein.</div>
+      <div style="color:#8fe0ff;font-weight:600;margin-bottom:6px">Dukaan ka bima, apni zubaan mein.</div>
       <div>Cover for your shop, stock and staff in about two minutes. Speak in Hindi, Hinglish or English.</div>
     </div>
     <div class="k" style="margin:6px 2px">${esc(t("pick"))}</div>
@@ -174,7 +174,7 @@ function renderConsent(body) {
 function sparkline(weekly, w = 300, h = 54) {
   const min = Math.min(...weekly), max = Math.max(...weekly), rng = max - min || 1;
   const pts = weekly.map((v, i) => `${(i / (weekly.length - 1) * (w - 8) + 4).toFixed(1)},${(h - 6 - (v - min) / rng * (h - 14)).toFixed(1)}`);
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="Weekly settlements, last 26 weeks"><polyline fill="none" stroke="#0e5a5a" stroke-width="2.2" stroke-linejoin="round" points="${pts.join(" ")}"/><circle cx="${pts[pts.length - 1].split(",")[0]}" cy="${pts[pts.length - 1].split(",")[1]}" r="3.5" fill="#e8912d"/></svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="Weekly settlements, last 26 weeks"><polyline fill="none" stroke="#0a4aa3" stroke-width="2.2" stroke-linejoin="round" points="${pts.join(" ")}"/><circle cx="${pts[pts.length - 1].split(",")[0]}" cy="${pts[pts.length - 1].split(",")[1]}" r="4" fill="#00baf2" stroke="#fff" stroke-width="1.5"/></svg>`;
 }
 function understoodChips(m) {
   const lab = { stock_confirmed: "Estimate OK", stock_value_inr: "Stock", lpg_or_fryer: "Gas/fryer", extinguisher: "Extinguisher", wiring_concern: "Wiring problem", staff: "Staff", night_cover: "Night guard/CCTV" };
@@ -255,16 +255,16 @@ function renderPhoto(body) {
 
 /* ---------------------------------------------------------------- review: passport + quote */
 function ring(score, band) {
-  const col = { Strong: "#2e8b57", Standard: "#0e5a5a", Elevated: "#d98a1c", High: "#b23a3a" }[band] || "#0e5a5a";
+  const col = { Strong: "#1f9254", Standard: "#0a4aa3", Elevated: "#d98a1c", High: "#c23a3a" }[band] || "#0a4aa3";
   const C = 2 * Math.PI * 44, d = C * score / 100;
-  return `<div class="ring"><svg width="104" height="104" viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="#eadfc6" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${d} ${C}"/></svg><div class="n"><b>${score}</b><span>${esc(band)}</span></div></div>`;
+  return `<div class="ring"><svg width="104" height="104" viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="#dfe8f1" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${d} ${C}"/></svg><div class="n"><b>${score}</b><span>${esc(band)}</span></div></div>`;
 }
 function meter(g) {
   const lo = -0.2, hi = 0.5, pos = v => ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * 100);
   const askedOff = g.requested > hi;
   const side = v => pos(v) > 78 ? " right" : pos(v) < 18 ? " left" : "";
   return `<div class="meter" aria-label="Loading versus filed band">
-    <div class="bar" style="background:#eadfc6"></div>
+    <div class="bar" style="background:#dfe8f1"></div>
     <div class="band" style="left:${pos(g.band_min)}%;width:${pos(g.band_max) - pos(g.band_min)}%;background:var(--teal-soft)"></div>
     <div class="pin applied${side(g.applied)}" style="left:${pos(g.applied)}%">applied ${pct(g.applied)}</div>
     ${g.clamped ? `<div class="pin asked${side(g.requested)}" style="left:${pos(g.requested)}%;top:-2px">${"AI asked " + pct(g.requested) + (askedOff ? " ▸" : "")}</div>` : ""}
@@ -342,10 +342,10 @@ function renderPolicy(body) {
       <div class="row between"><span class="k">Fire cover</span><b>${inr(lines.fire)}</b></div>
       <div class="row between"><span class="k">Burglary cover</span><b>${inr(lines.burglary)}</b></div>
       <div class="row between"><span class="k">Premium paid</span><b>${inr(pol.total_paid)}</b></div>
-      ${state.payment ? `<div class="tiny" style="margin-top:8px;color:#a6d9cf">${esc(state.payment.note)} Ref <span class="mono">${esc(state.payment.ref)}</span></div>` : ""}</div>
+      ${state.payment ? `<div class="tiny" style="margin-top:8px;color:#a9d4f5">${esc(state.payment.note)} Ref <span class="mono">${esc(state.payment.ref)}</span></div>` : ""}</div>
     <button class="btn block" id="fileClaim" data-t="file-claim">File a claim</button>
     <button class="btn ghost block" id="revokeBtn" style="margin-top:8px">Withdraw my consent</button>
-    <p class="muted tiny" style="margin-top:8px">UPI AutoPay for next year's renewal would be set up here in a real build. It is not modelled in this prototype.</p>`;
+    <p class="muted tiny" style="margin-top:8px">A renewal reminder would be set up here in a real build, with the premium paid before the new term starts. It is not modelled in this prototype.</p>`;
   $("#fileClaim", body).onclick = () => { openClaim(); };
   $("#revokeBtn", body).onclick = revoke;
 }
@@ -403,7 +403,7 @@ function renderClaimForm(body) {
 const ROUTE = { fast_track: "FAST TRACK", needs_info: "NEEDS MORE INFO", surveyor: "SURVEYOR REVIEW" };
 function signalChips(sigs) {
   const cls = { hard: "bad", soft: "warn", info: "mute" };
-  return sigs.map(x => `<div class="flag ${x.severity === "hard" ? "red" : ""}" style="${x.severity === "info" ? "border-color:#c9c2b0;background:#f6f2e6" : ""}"><span class="chip ${cls[x.severity]}" style="margin:0 6px 0 0">${esc(x.severity)}</span>${esc(x.text)}</div>`).join("");
+  return sigs.map(x => `<div class="flag ${x.severity === "hard" ? "red" : ""}" style="${x.severity === "info" ? "border-color:#b9cde3;background:#eef4fa" : ""}"><span class="chip ${cls[x.severity]}" style="margin:0 6px 0 0">${esc(x.severity)}</span>${esc(x.text)}</div>`).join("");
 }
 function renderClaimResult(body) {
   const c = state.claimResult, tr = c.triage;
@@ -529,7 +529,7 @@ function renderClaimDetail(c) {
   el.innerHTML = `
     <div class="row between"><h2>${esc(c.id)} · ${esc(c.merchant_name)}</h2><span class="route ${tr.route}">${ROUTE[tr.route]}</span></div>
     <div class="muted small">${esc(c.loss_type)} claim for <b>${inr(c.amount)}</b> · filed ${esc(c.created_at.replace("T", " "))}${tr.demo_days_elapsed ? ` · demo clock +${tr.demo_days_elapsed} days` : ""}</div>
-    <p style="background:#f7f1e3;border-radius:12px;padding:10px 12px;margin:10px 0">“${esc(c.description || "(no description)")}”</p>
+    <p style="background:#eef4fa;border-radius:12px;padding:10px 12px;margin:10px 0">“${esc(c.description || "(no description)")}”</p>
     <div class="photos${c.baseline_url ? " three" : ""}" id="photoRow" ${c.baseline_url ? "" : 'style="max-width:560px"'}>${c.baseline_url ? `<figure><img src="${esc(c.baseline_url)}" alt=""><figcaption>Onboarding photo</figcaption></figure>` : ""}<figure><img src="${esc(c.photo_url)}" alt=""><figcaption>Claim photo</figcaption></figure></div>
     <h3 style="margin:16px 0 6px">AI triage: ${esc(tr.reason)}</h3>
     ${tr.surveyor_mandatory ? `<div class="banner warn"><b>Licensed surveyor required.</b> The amount is above ${inr(tr.surveyor_mandatory_above_inr)} (Insurance Act s.64UM). The AI only prepared the file.</div>`
