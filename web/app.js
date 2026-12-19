@@ -18,6 +18,7 @@ const state = {
   // merchant-app shell (web/host.js): host-app tab, per-merchant home numbers (undefined = loading, false = failed),
   // the policy session bought in this page load for each merchant, and small flags
   hostTab: "home", home: {}, policies: {}, counted: {}, sbBusy: false,
+  hoodOpen: false,         // the under-the-hood panel (backend trace) is closed until someone opens it
 };
 
 /* ---------------------------------------------------------------- strings */
@@ -577,6 +578,18 @@ function renderTrace() {
   renderPipe(new Set(state.audit.filter(e => !state.seen.has(e.hash)).map(e => e.type)));
   const story = !state.s && !state.audit.length;               // before the journey starts, this panel tells the problem (web/host.js)
   $("#hood").classList.toggle("story", story);
+  // during the journey the backend detail (pipeline strip + audit trace) stays behind a call-to-action until someone opens it
+  const inJourney = !story, shut = inJourney && !state.hoodOpen, cta = $("#hoodCta");
+  $("#hoodBody").classList.toggle("hide", shut);
+  $("#hood").classList.toggle("collapsed", shut);
+  cta.classList.toggle("hide", !inJourney);
+  if (inJourney) {
+    const n = state.audit.length;
+    cta.innerHTML = shut
+      ? `<div class="hc-t">🔍 Under the hood</div><div class="hc-s">${n} step${n === 1 ? "" : "s"} logged so far, each hash-chained. See what the AI proposed and what the code decided.</div><button class="btn block" id="hoodToggle" aria-expanded="false">See what the system did</button>`
+      : `<button class="btn block open" id="hoodToggle" aria-expanded="true">Hide under the hood</button>`;
+    $("#hoodToggle").onclick = () => { state.hoodOpen = !state.hoodOpen; renderTrace(); };
+  }
   if (!state.audit.length) { el.innerHTML = story ? storyHtml() : `<div class="empty">The trace fills in as the merchant answers.</div>`; return; }
   el.innerHTML = state.audit.slice().reverse().map(e => { const [title, html] = describe(e); const fresh = !state.seen.has(e.hash); state.seen.add(e.hash); return `<div class="ev ${esc(e.type)}${fresh ? " new" : ""}"><div class="t">${esc(title)}<span>${esc(e.ts.slice(11))}</span></div><div>${html}</div><div class="h">hash ${esc(e.hash ? e.hash.slice(0, 12) : "")} ← ${esc(e.prev_hash.slice(0, 8))}</div></div>`; }).join("");
 }

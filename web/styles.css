@@ -367,7 +367,13 @@ details>summary{cursor:pointer}
 .moments li:last-child::after{display:none}
 .moments b{font-family:var(--font-display);color:var(--teal)}
 /* right panel before the journey starts: the problem, for the room */
-.hood.story>h2,.hood.story>.lead,.hood.story>.pipe{display:none}
+.hood.story #hoodBody>h2,.hood.story #hoodBody>.lead,.hood.story #hoodBody>.pipe{display:none}
+/* backend detail sits behind a call-to-action during the journey: closed by default, one tap to open */
+.hoodcta .hc-t{font-family:var(--font-display);font-weight:700;color:#fff;font-size:16px;display:flex;gap:8px;align-items:center}
+.hoodcta .hc-s{color:var(--hood-mut);font-size:13px;margin:4px 0 12px}
+.hoodcta .btn{background:var(--accent);color:var(--hood)}.hoodcta .btn:hover{background:#4fd0f7}
+.hoodcta .btn.open{background:transparent;color:var(--mint);border:1.5px solid #2f78b8;margin-bottom:12px}
+.hood.collapsed{max-height:none;overflow:visible}
 .story .eyebrow{font-family:var(--font-display);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mint);font-weight:700;margin:16px 0 6px}
 .story .eyebrow:first-child{margin-top:2px}
 .story .lede{font-family:var(--font-display);font-size:19px;color:#fff;line-height:1.4;margin:2px 0 8px}
