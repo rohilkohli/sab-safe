@@ -15,6 +15,9 @@ const state = {
   s: null, chat: [], audit: [], seen: new Set(), busy: false, speak: false,
   whatif: {}, whatifRes: null, peak: false, payment: null,
   claimUi: null, claimResult: null, claimMode: false, selClaim: null, uploaded: null,
+  // merchant-app shell (web/host.js): host-app tab, per-merchant home numbers (undefined = loading, false = failed),
+  // the policy session bought in this page load for each merchant, and small flags
+  hostTab: "home", home: {}, policies: {}, counted: {}, sbBusy: false,
 };
 
 /* ---------------------------------------------------------------- strings */
@@ -193,9 +196,17 @@ function render() {
   const body = $("#phoneBody"), foot = $("#phoneFoot");
   foot.classList.add("hide"); foot.innerHTML = "";
   const s = state.s;
-  $("#phoneTitle").textContent = s ? s.merchant.name : "Soundbox merchant app";
-  $("#phoneSub").textContent = s ? `${TRADE[s.merchant.trade]} · ${s.merchant.city} · ${s.merchant.soundbox_id}` : "Shop cover in minutes";
-  if (!s) return renderHome(body);
+  const m = s ? s.merchant : merchantNow();
+  if (s && s.step === "paid") state.policies[s.merchant.id] = s.id;          // the host home then shows "cover is active" for this shop
+  if (s && s.step === "revoked") delete state.policies[s.merchant.id];
+  $("#phoneTitle").textContent = m ? m.name : "Merchant app";
+  $("#phoneSub").textContent = m ? `${m.city} · ${m.soundbox_id}${s ? " · " + TRADE[m.trade] : ""}` : "";
+  const av = $("#phoneAv"); if (m) { av.textContent = m.name[0]; av.style.background = COLORS[m.trade]; }
+  $("#phone").classList.toggle("flow", !!s);                                  // inside Sab Safe: full-screen flow, host tabs hidden
+  $("#hostTabs").classList.toggle("hide", !!s);
+  $("#restartBtn").classList.toggle("hide", !s);
+  renderStepper();
+  if (!s) return renderHost(body);
   if (state.claimMode) return state.claimResult ? renderClaimResult(body) : renderClaimForm(body);
   switch (s.step) {
     case "consent": return renderConsent(body);
@@ -206,35 +217,6 @@ function render() {
     case "revoked": body.innerHTML = `<div class="card"><h3>Consent withdrawn</h3><p class="muted">Your answers and photos for this session were deleted and nothing further will be processed. Policy records, if any, are kept only as the law requires.</p><button class="btn block" id="again">Start again</button></div>`;
       $("#again").onclick = resetJourney; return;
   }
-}
-
-/* ---------------------------------------------------------------- home */
-function renderHome(body) {
-  body.innerHTML = `
-    <div class="card" style="background:linear-gradient(135deg,#002e6e 0,#0a4aa3 70%,#0b6bd1 100%);color:#e6f1ff;border:0;border-top:4px solid #00baf2">
-      <div class="k" style="color:#a9d4f5">Shown on the Soundbox app</div>
-      <h3 style="font-size:22px;margin:4px 0 2px;color:#fff">Sab Safe</h3>
-      <div style="color:#8fe0ff;font-weight:600;margin-bottom:6px">Dukaan ka bima, apni zubaan mein.</div>
-      <div>Cover for your shop, stock and staff in about two minutes. Speak in Hindi, Hinglish or English.</div>
-    </div>
-    <div class="k" style="margin:6px 2px">${esc(t("pick"))}</div>
-    <div id="mlist">${state.merchants.map(m => `
-      <button class="mcard ${m.id === state.merchantId ? "on" : ""}" data-m="${esc(m.id)}">
-        <span class="avatar" style="background:${COLORS[m.trade]}">${esc(m.name[0])}</span>
-        <span style="flex:1"><b>${esc(m.name)}</b><br><span class="muted small">${esc(TRADE[m.trade])} · ${esc(m.city)} · ${m.vintage_years} yrs · ${esc(m.soundbox_id)}</span></span>
-      </button>`).join("")}</div>
-    <div class="k" style="margin:10px 2px 6px">Language</div>
-    <div>${[["hi", "हिन्दी"], ["hinglish", "Hinglish"], ["en", "English"]].map(([k, v]) => `<button class="chip ${state.lang === k ? "on" : ""}" data-l="${k}">${v}</button>`).join("")}</div>
-    <button class="btn block" id="startBtn" data-t="start" style="margin-top:12px">${esc(t("start"))}</button>
-    <p class="muted tiny" style="margin-top:10px">Demo merchants and settlements are synthetic. Nothing here is a real Paytm or insurer system.</p>`;
-  $$(".mcard", body).forEach(b => b.onclick = () => { state.merchantId = b.dataset.m; renderHome(body); });
-  $$("[data-l]", body).forEach(b => b.onclick = () => { state.lang = b.dataset.l; renderHome(body); });
-  $("#startBtn").onclick = async () => {
-    try {
-      const s = await api("/sessions", { method: "POST", json: { merchant_id: state.merchantId, language: state.lang } });
-      state.s = s; state.chat = []; await refreshAudit(); render();
-    } catch (e) { toast(e.message); }
-  };
 }
 
 /* ---------------------------------------------------------------- consent */
@@ -593,7 +575,9 @@ function renderPipe(freshTypes) {
 function renderTrace() {
   const el = $("#trace");
   renderPipe(new Set(state.audit.filter(e => !state.seen.has(e.hash)).map(e => e.type)));
-  if (!state.audit.length) { el.innerHTML = `<div class="empty">Pick a merchant and start. The trace fills in as you go.</div>`; return; }
+  const story = !state.s && !state.audit.length;               // before the journey starts, this panel tells the problem (web/host.js)
+  $("#hood").classList.toggle("story", story);
+  if (!state.audit.length) { el.innerHTML = story ? storyHtml() : `<div class="empty">The trace fills in as the merchant answers.</div>`; return; }
   el.innerHTML = state.audit.slice().reverse().map(e => { const [title, html] = describe(e); const fresh = !state.seen.has(e.hash); state.seen.add(e.hash); return `<div class="ev ${esc(e.type)}${fresh ? " new" : ""}"><div class="t">${esc(title)}<span>${esc(e.ts.slice(11))}</span></div><div>${html}</div><div class="h">hash ${esc(e.hash ? e.hash.slice(0, 12) : "")} ← ${esc(e.prev_hash.slice(0, 8))}</div></div>`; }).join("");
 }
 
@@ -847,5 +831,5 @@ async function loadAiChecks() {
   try {
     [state.health, state.merchants, state.samples, state.notice] = await Promise.all([api("/health"), api("/merchants"), api("/samples"), api("/consent/notice")]);
   } catch (e) { toast("Could not reach the API: " + e.message, 8000); }
-  renderBadge(); render();
+  renderBadge(); render(); renderTrace();
 })();

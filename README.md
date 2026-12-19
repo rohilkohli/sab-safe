@@ -43,6 +43,17 @@ export GEMINI_API_KEY=...      # or ANTHROPIC_API_KEY=... ; or set it in the she
 
 If a model call fails (timeout, 429, 5xx, malformed output) the call falls back to offline rules for that turn and the trace shows `gemini_error: ...` (or `claude_error: ...`). Onboarding never breaks.
 
+### Merchant-app shell (the journey sits inside an app a Soundbox merchant already uses)
+
+The first screen is a stand-in for the host app, not a separate website: yesterday's collection with a seven-day bar strip, a Sab Safe card, a Soundbox card, and bottom tabs (Home, Settlements, Sab Safe). Sab Safe then opens as a full-screen flow with a five-step progress bar (consent, questions, photo, quote, cover) and an Exit button back to the host home. After a policy is bought in this page load, the home shows "Cover is active" with *View policy* and *Had a loss? File a claim*.
+
+- **Problem first.** The Sab Safe tab and the panel on the right (before the journey starts) lay out four problems, each with a reported figure, its source link, and the feature that answers it: uninsured (about 85% of small businesses, YourStory), underinsured (up to ₹12 lakh paid on a ₹20 lakh loss when 60% of stock value was declared, General Insurance Council), wrongly believing assets are covered (ILO), and papers lost after a fire (General Insurance Council). The figures are reported by those sources. This prototype did not measure them.
+- **The Soundbox moment.** *Hear a Soundbox offer* plays an example payment and then one question ("Is your shop's stock covered?") in the merchant's language, with a caption, using the browser's speech synthesis. It is a simulation. A real Soundbox offer would need the merchant's opt-in and the device maker's approval.
+- **Honest about what is new.** Shop insurance is already sold inside payments apps. The right panel says so. What this adds is how it is done: the AI listens in the merchant's language, code prices inside the filed band, a person decides every claim, and each step leaves an audit trail.
+- **Data.** The home numbers come from `GET /api/merchants/{id}/home`, synthetic and deterministic per day. The endpoint stands in for the host app's own dashboard. It writes nothing, creates no session and makes no audit entry, and underwriting does not use it: Sab Safe reads settlements only after consent, as before.
+- **No third-party logo or wordmark.** The look borrows a common fintech palette and layout. The app is called Sab Safe and carries a PROTOTYPE badge.
+- Code: `web/host.js` (shell, tabs, Soundbox moment, problem story, stepper), `app/main.py` (`merchant_home`), `tests/test_home.py`.
+
 ### AI checks tab
 
 Open **AI checks** in the top bar. *Try to trick the AI* has three modes: a sentence the real reader (Gemini, Claude or offline rules) reads; JSON that a hacked model might return; any loading for the rate card. It shows what the AI proposed and what the code let through, and saves nothing. The scoreboard runs the 45-sentence set against whichever reader is active (offline rules run instantly; a live model makes about 45 calls, with a 15-second cool-down). If some calls fell back to the offline rules, the report says so and gives the model's own row separately.
@@ -138,6 +149,8 @@ flowchart LR
 - **EXIF is often stripped** by chat apps; missing EXIF is logged but not counted against a claim.
 - The **demo clock** on the claim form lets you test a claim 0, 30 or 120 days into the policy. It is a demo control, labelled as one.
 - Premium instalments, GST invoicing, endorsements, renewals, surveyor workflow and payouts are out of scope.
+- **The merchant-app shell is a mock of a host app.** Home numbers, the Soundbox voice and the tabs are synthetic or simulated, and nothing here is connected to a real payments app, Soundbox device or insurer. Putting Sab Safe inside a real app is a separate integration with the app owner, an insurer and compliance (login, security review, DPDP data handling, a filed rate card, the insurer's policy system, retraining the risk model on real claims).
+- **Reported figures on the problem screens come from the linked articles and were not independently checked.** Two of them are trade-press or industry-body writing, one is an ILO study of one city's floods in 2015.
 - **Addressable market is an assumption.** Shops that borrowed against stock often already carry a lender-mandated fire policy (one study of loan-financed micro enterprises found 94% did). The demo asks about it and quotes only the gaps, but it **takes the merchant's word**: it cannot check that the lender's policy exists, covers the stock or is in force, so the quote says to check. Verifying it (lender data, or a policy upload read by the model) is not built, and the pilot must measure how many merchants answer yes.
 - **One risk factor, so fire-free pricing is an approximation.** The demo risk model scores the whole shop with a single relative-risk factor. For a package without a fire section it prices from the same shop with the fire-only answers set to the typical shop, so fire answers do not load the other lines. A real filing would rate each peril separately.
 - **The accuracy scoreboard is small and written by the team.** 45 sentences, labelled by hand, not tuned to any reader, not an independent benchmark. The offline rules score 91.1% fully right on it (I fixed five real parser bugs it exposed; the four it still misses, including a prompt injection and a double negation, are left in on purpose). **Gemini and Claude have not been scored in the build sandbox** (its network blocks both). Run `python scripts/run_eval.py` with a key, or press *Run the check* in the AI checks tab, to get their numbers.
@@ -152,7 +165,7 @@ flowchart LR
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q            # 154 tests, ~12 s, no network, no API key
+python -m pytest -q            # 158 tests, ~12 s, no network, no API key
 ```
 
 `tests/test_hardening.py` pins the bugs found by an independent security / API / silent-failure review (double pay, replayed consent and claim decisions, duplicate claims, NaN amounts, image bombs, audit-tail deletion, model `ack` carrying money, unusable photos moving the price, a failing model still shown as live).
@@ -206,7 +219,7 @@ app/
   redteam.py             side-effect-free "try to trick the AI" checks (reader, hacked model output, price)
   accuracy/              hand-labelled golden set and the scorer behind the AI accuracy scoreboard
   synthetic.py           five merchant personas and deterministic settlement series
-web/                     single-page UI (vanilla JS), sample photos, Poppins, Hind and Inter digits (SIL OFL)
+web/                     single-page UI (vanilla JS): app.js (journey, reviewer, pilot, AI checks), host.js (merchant-app shell and problem story), sample photos, Poppins, Hind and Inter digits (SIL OFL)
 scripts/                 make_sample_images.py, record_demo.py, run_eval.py (score the active reader from the terminal)
 tests/                   pytest suite
 ```

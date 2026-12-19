@@ -212,6 +212,34 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     def merchants():
         return synthetic.list_merchants()
 
+    @app.get("/api/merchants/{merchant_id}/home")
+    def merchant_home(merchant_id: str):
+        """Home-screen numbers of the host app that Sab Safe sits inside.
+
+        This stands in for the host app's own dashboard: the merchant's collections shown back to the merchant. It is not
+        read by underwriting. Underwriting reads settlements only after the merchant consents, and that read is audit-logged.
+        Nothing is written here, so there is no audit entry and no session.
+        """
+        try:
+            m = synthetic.get_merchant(merchant_id)
+        except KeyError:
+            raise HTTPException(404, "unknown merchant")
+        series = synthetic.settlement_series(merchant_id, days=28)
+        last14 = [int(d["amount"]) for d in series[-14:]]
+        week, prev = sum(last14[7:]), sum(last14[:7])
+        return {
+            "merchant": {k: m[k] for k in ("id", "name", "owner", "trade", "city", "vintage_years", "default_language", "soundbox_id")},
+            "daily": series[-7:],
+            "yesterday": last14[-1],
+            "week": week,
+            "prev_week": prev,
+            "delta": round(week / prev - 1, 4) if prev else 0.0,
+            # an example customer payment for the Soundbox demo: about one-eighteenth of a typical digital day, to the nearest 10
+            "demo_payment": max(10, int(round(m["avg_daily_digital"] / 18, -1))),
+            "synthetic": True,
+            "note": "Host-app numbers, synthetic. Sab Safe underwriting reads settlements only after consent.",
+        }
+
     @app.get("/api/samples")
     def samples():
         have = {p.stem for p in config.SAMPLES_DIR.glob("*.jpg")}

@@ -32,11 +32,13 @@
     <div class="journey">
       <div class="phone" id="phone">
         <div class="phone-bar">
-          <div><div class="who" id="phoneTitle">Soundbox merchant app</div><div class="sub" id="phoneSub">Shop cover in minutes</div></div>
-          <div class="row"><button class="chip" id="speakBtn" title="Read replies aloud (browser speech)" style="margin:0">🔈 Off</button><button class="chip" id="restartBtn" style="margin:0">↺ Restart</button></div>
+          <div class="pbl"><span class="avatar sm" id="phoneAv" aria-hidden="true"></span><div><div class="who" id="phoneTitle">Merchant app</div><div class="sub" id="phoneSub"></div></div></div>
+          <div class="row"><button class="chip" id="speakBtn" title="Read replies aloud (browser speech)" style="margin:0">🔈 Off</button><button class="chip hide" id="restartBtn" title="Leave Sab Safe and go back to the app home" style="margin:0">✕ Exit</button></div>
         </div>
+        <ol class="steps hide" id="stepper" aria-label="Progress"></ol>
         <div class="phone-body" id="phoneBody"></div>
         <div class="phone-foot hide" id="phoneFoot"></div>
+        <div class="hosttabs" id="hostTabs" role="navigation" aria-label="Merchant app"></div>
       </div>
       <aside class="hood" id="hood">
         <h2>🔍 Under the hood</h2>
@@ -58,10 +60,11 @@
   <section id="tab-trust" class="hide"><div id="trustBody"></div></section>
   <section id="tab-aichecks" class="hide"><div id="aiBody"></div></section>
 
-  <div class="foot"><b>What is real and what is simulated.</b> Real code: consent ledger, hash-chained audit log, filed-rate guardrail, risk model training and explanations, claims image checks, API. Simulated: merchants, settlement history, photos (drawn illustrations), payment, the insurer rate card (illustrative, not filed) and the data the risk model was trained on. The AI mode badge above says whether a language model or offline rules are reading the merchant. This is a hackathon prototype, not an insurance product.</div>
+  <div class="foot"><b>What is real and what is simulated.</b> Real code: consent ledger, hash-chained audit log, filed-rate guardrail, risk model training and explanations, claims image checks, API. Simulated: the merchant-app home screen around Sab Safe (collections, Soundbox voice), merchants, settlement history, photos (drawn illustrations), payment, the insurer rate card (illustrative, not filed) and the data the risk model was trained on. The AI mode badge above says whether a language model or offline rules are reading the merchant. This is a hackathon prototype, not an insurance product.</div>
 </main>
 <div id="toast" class="toast hide"></div>
 <div id="caption" class="cap hide"><div></div></div>
 <script src="app.js"></script>
+<script src="host.js"></script>
 </body>
 </html>

@@ -293,14 +293,99 @@ textarea.mono{font-family:var(--mono);font-size:12.5px}
 .miss{padding:8px 0;border-bottom:1px solid var(--line)}
 details>summary{cursor:pointer}
 
-/* ---------- phone width: tabs move to a bottom bar, like a typical payments app */
+/* ---------- merchant-app shell: the host app around Sab Safe (web/host.js) */
+.avatar.sm{width:34px;height:34px;border-radius:10px;font-size:15px}
+.pbl{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.pbl>div{min-width:0}
+.pbl .who,.pbl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone-bar .row{flex:none;margin-left:8px}.phone-bar .chip{white-space:nowrap}
+.phone.flow .phone-bar{background:linear-gradient(180deg,#e6f1ff,#f4f9ff);border-bottom-color:#cfe0f5}
+/* journey stepper: where the merchant is, in five moments */
+.steps{list-style:none;margin:0;padding:10px 12px 8px;display:flex;background:#fff;border-bottom:1px solid var(--line)}
+.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;font-size:11px;color:var(--muted);text-align:center;line-height:1.25}
+.steps li::before{content:"";position:absolute;top:11px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.steps li:first-child::before{display:none}
+.steps .sd{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--line);font-size:11px;font-weight:700;position:relative;z-index:1;font-family:var(--font-display)}
+.steps li.done{color:var(--good)}.steps li.done::before,.steps li.now::before{background:var(--good)}
+.steps li.done .sd{background:var(--good);border-color:var(--good);color:#fff}
+.steps li.now{color:var(--teal);font-weight:600}.steps li.now .sd{border-color:var(--accent);color:var(--teal);box-shadow:0 0 0 3px var(--accent-soft)}
+/* bottom tabs inside the phone */
+.hosttabs{display:flex;gap:2px;border-top:1px solid var(--line);background:#fff;padding:4px 6px}
+.hosttabs button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 5px;color:var(--muted);font-size:11.5px;font-weight:600;border-radius:12px;font-family:var(--font-display)}
+.hosttabs button.on{color:var(--teal);background:var(--teal-soft);box-shadow:inset 0 3px 0 var(--accent)}
+.hosttabs button:focus-visible{outline:3px solid var(--accent);outline-offset:-2px}
+/* home */
+.greet{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px}
+.gname{font-family:var(--font-display);font-size:19px;color:var(--teal)}
+.langs{display:flex}.langs .chip{margin:0 0 0 4px;padding:3px 9px;font-size:12.5px}
+.coll{background:linear-gradient(135deg,#002e6e 0,#0a4aa3 70%,#0b6bd1 100%);color:#e6f1ff;border-radius:18px;padding:14px 16px 12px;margin-bottom:12px;box-shadow:0 10px 24px -14px rgba(0,46,110,.7)}
+.coll .k{color:#a9d4f5}
+.coll .big{font-size:30px;color:#fff;line-height:1.25}
+.coll .cs{font-size:12.5px;color:#cfe4fa}
+.coll .up{color:#8ff0b5;font-weight:700}.coll .dn{color:#ffc9a3;font-weight:700}
+.cbars{display:flex;gap:6px;align-items:flex-end;margin-top:10px}
+.cb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.cbt{width:100%;height:44px;display:flex;align-items:flex-end}
+.cbt i{display:block;width:100%;background:#5ccfff;border-radius:4px 4px 2px 2px;opacity:.85}
+.cb:last-child .cbt i{background:#fff;opacity:1}
+.cb em{font-style:normal;font-size:10px;color:#a9d4f5;white-space:nowrap}
+.ss{background:#fff;border:1px solid #b9dff3;border-top:4px solid var(--accent);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 10px 24px -16px rgba(0,46,110,.5)}
+.ssh{display:flex;align-items:center;gap:8px;font-family:var(--font-display);color:var(--teal);font-weight:700;font-size:17px}
+.ssi{width:30px;height:30px;border-radius:9px;background:var(--teal);color:#fff;display:grid;place-items:center;flex:none}
+.newtag{font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--accent-soft);color:var(--teal);border-radius:20px;padding:2px 9px}
+.sst{margin:8px 0 10px}
+.ssstat{display:flex;gap:12px;align-items:center;background:var(--teal-soft);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:13.5px;line-height:1.4}
+.ssstat .num{font-size:28px;color:var(--teal);font-family:var(--font-display);line-height:1.1}
+.lnk{display:block;background:none;border:0;color:var(--teal-2);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:10px 2px 0;font-size:13.5px}
+.src{color:var(--info);font-size:12px;overflow-wrap:anywhere}
+.sbx .sbi{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--teal);display:grid;place-items:center;flex:none}
+.voice.live{margin-top:10px;background:#f1f8fd;border:1px dashed #9fd4ee;border-radius:12px;padding:10px 12px}
+.vline{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;animation:in .35s ease}
+.vline svg{flex:none;margin-top:4px;color:var(--teal-2)}
+.vline+.vline{margin-top:8px}.vline.nudge{color:var(--teal);font-weight:600}
+.vact{display:flex;gap:8px;margin-top:10px;align-items:center}
+.btn.sm{padding:8px 14px;font-size:14px}
+.shopsw{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.swb{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:8px 10px;font-size:12px;color:var(--ink);min-width:68px}
+.swb.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.skel i{display:block;height:92px;border-radius:16px;background:linear-gradient(90deg,#e6eef6,#f4f8fb,#e6eef6);background-size:200% 100%;animation:sk 1.2s linear infinite;margin-bottom:12px}
+@keyframes sk{to{background-position:-200% 0}}
+/* settlements */
+.setl{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.setl:first-of-type{border-top:0}.setl .chip{margin:0}
+/* Sab Safe hub: problem first */
+.hub-h{background:linear-gradient(135deg,#002e6e,#0a4aa3);color:#e6f1ff;border-radius:18px;padding:16px;margin-bottom:12px}
+.hub-h h3{color:#fff;font-size:22px;margin-bottom:2px}.hubtag{color:#8fe0ff;font-weight:600}
+.prob{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}
+.prob .ps{font-family:var(--font-display);font-weight:700;font-size:20px;color:var(--bad);line-height:1.3}
+.prob .pf{margin-top:8px;padding:8px 10px;background:#e8f6ee;border-radius:10px;font-size:13.5px;color:#1d5f3a}
+.prob .pf b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-family:var(--font-display)}
+.moments{list-style:none;padding:0;margin:0 0 12px;counter-reset:m}
+.moments li{position:relative;padding:0 0 12px 40px;counter-increment:m}
+.moments li::before{content:counter(m);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;font-family:var(--font-display)}
+.moments li::after{content:"";position:absolute;left:13px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.moments li:last-child::after{display:none}
+.moments b{font-family:var(--font-display);color:var(--teal)}
+/* right panel before the journey starts: the problem, for the room */
+.hood.story>h2,.hood.story>.lead,.hood.story>.pipe{display:none}
+.story .eyebrow{font-family:var(--font-display);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mint);font-weight:700;margin:16px 0 6px}
+.story .eyebrow:first-child{margin-top:2px}
+.story .lede{font-family:var(--font-display);font-size:19px;color:#fff;line-height:1.4;margin:2px 0 8px}
+.srow{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:10px 0;border-top:1px solid #23407a;font-size:13.5px}
+.srow .st{font-family:var(--font-display);font-weight:700;font-size:18px;color:#ffb4b4;line-height:1.25}
+.srow .fx{margin-top:5px;color:#9ae6b4}
+.story .src,.hood .src{color:var(--mint)}
+.story ul{margin:4px 0 0;padding-left:18px;font-size:13.5px}.story li{margin:5px 0}
+.story p{font-size:13.5px;margin:4px 0}
+.tryit{margin-top:14px;padding:10px 12px;border:1px dashed #2f78b8;border-radius:12px;color:var(--mint);font-size:13px}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}.vline{animation:none}}
+
+/* ---------- phone width: the page tabs (for reviewers) become a scrollable row under the header, so the only bottom bar is the merchant app's own */
 @media(max-width:700px){
-  nav{position:fixed;left:0;right:0;bottom:0;margin:0;gap:2px;background:#fff;border-top:1px solid var(--line);z-index:30;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 22px -12px rgba(0,46,110,.3)}
-  nav button{flex:1;border-radius:12px;color:var(--muted);font-size:12px;padding:9px 2px;line-height:1.2}
-  nav button.on{background:var(--teal-soft);color:var(--teal);box-shadow:inset 0 3px 0 var(--accent)}
-  nav button:not(.on):hover{background:var(--teal-soft);color:var(--teal)}
-  body{padding-bottom:78px}
-  .phone{height:calc(100vh - 205px);height:calc(100dvh - 205px);min-height:560px}   /* keep the chat input clear of the bottom tab bar */
-  .toast,.cap{bottom:90px}
+  .top{flex-wrap:wrap;gap:8px 10px;padding:10px 14px;position:static}
+  nav{order:10;width:100%;margin:0;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:none;white-space:nowrap;font-size:13px;padding:7px 13px}
+  .phone{height:calc(100vh - 175px);height:calc(100dvh - 175px);min-height:560px}
   .brand{font-size:17px}
 }
