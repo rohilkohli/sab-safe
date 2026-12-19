@@ -43,6 +43,10 @@ export GEMINI_API_KEY=...      # or ANTHROPIC_API_KEY=... ; or set it in the she
 
 If a model call fails (timeout, 429, 5xx, malformed output) the call falls back to offline rules for that turn and the trace shows `gemini_error: ...` (or `claude_error: ...`). Onboarding never breaks.
 
+### AI checks tab
+
+Open **AI checks** in the top bar. *Try to trick the AI* has three modes: a sentence the real reader (Gemini, Claude or offline rules) reads; JSON that a hacked model might return; any loading for the rate card. It shows what the AI proposed and what the code let through, and saves nothing. The scoreboard runs the 45-sentence set against whichever reader is active (offline rules run instantly; a live model makes about 45 calls, with a 15-second cool-down). If some calls fell back to the offline rules, the report says so and gives the model's own row separately.
+
 > Live Gemini path tested end to end on 15 Dec 2026 (chat, shop photo, claim photo, all via Gemini; model gemini-3.8-flash). The Claude path is still tested against a mocked transport only. Both paths are also covered by tests against a **mocked HTTP transport** (request shape, forced tool use, validation, fallback). The Gemini free tier is rate-limited; if you see `gemini_error: http 429`, set `GEMINI_MODEL=gemini-3.5-flash-lite`.
 
 ---
@@ -55,7 +59,9 @@ If a model call fails (timeout, 429, 5xx, malformed output) the call falls back 
 4. **A Risk Passport that tells the merchant what to do.** A monotonic gradient-boosted model scores the shop, explains it with reason codes (swap-to-typical deltas) in the merchant's language, and a *"what if I fix this?"* panel re-prices live. (`app/underwriting/risk_model.py`)
 5. **Photo-first claims that never auto-reject.** The onboarding photo is the baseline. Checks: perceptual-hash re-use across the portfolio, exact-file baseline reuse, photo taken before cover, structure and brightness change versus baseline, shelf-emptiness for theft, image quality, early-claim timing, amount versus sum insured and stock. The output is a **route** (fast track / needs info / surveyor) for a human reviewer. Hard flags go to a surveyor, never to a rejection. (`app/claims/`)
 6. **Compliance as code.** Purpose-limited, versioned, expiring, revocable consent (settlements are read only *after* consent; photo AI is optional); revocation purges what the law allows; a hash-chained audit log records model version, input digest, reasons and guardrail result for every AI decision. (`app/compliance.py`, `app/store.py`)
-7. **A pilot you can lose.** One metric (offer-to-paid), a decision rule fixed in advance (prove at ≥3% with a 95% lower bound ≥1%, kill below 1%, otherwise iterate, minimum 1,000 offers), Wilson intervals, and a simulated cohort that is labelled as simulated everywhere. (`app/pilot.py`)
+7. **Never sells fire cover twice.** A fourth question asks whether the lender already made the merchant take a fire policy (common with loans). If yes, the quote drops the fire section and prices only the gaps (theft, devices, staff, liability); fire-only answers such as a gas cylinder no longer raise the price of those lines; fire and water claims on that policy are refused with a pointer to the lender's insurer. "Not sure" is never read as "no" or "yes": fire stays in the quote and the merchant is told to ask the bank before paying. The merchant's word is not verified (see Known limits). (`app/underwriting/quote.py`, `ratecard.py`, `app/ai/rules.py`)
+8. **You can attack the AI, and see its score.** The **AI checks** tab has a *Try to trick the AI* panel (type a sneaky sentence, pretend the model is hacked and returns any JSON, or ask the rate card for NaN, infinity or +900%) that shows, field by field, what the validator and the filed band do. Nothing it does is saved. Beside it is an accuracy scoreboard: 45 sentences in Hindi, Hinglish and English, labelled by hand, scored per field with fallbacks to the offline rules counted separately. (`app/redteam.py`, `app/accuracy/`)
+9. **A pilot you can lose.** One metric (offer-to-paid), a decision rule fixed in advance (prove at ≥3% with a 95% lower bound ≥1%, kill below 1%, otherwise iterate, minimum 1,000 offers), Wilson intervals, and a simulated cohort that is labelled as simulated everywhere. (`app/pilot.py`)
 
 ---
 
@@ -132,7 +138,10 @@ flowchart LR
 - **EXIF is often stripped** by chat apps; missing EXIF is logged but not counted against a claim.
 - The **demo clock** on the claim form lets you test a claim 0, 30 or 120 days into the policy. It is a demo control, labelled as one.
 - Premium instalments, GST invoicing, endorsements, renewals, surveyor workflow and payouts are out of scope.
-- **Addressable market is an assumption.** Shops that borrowed against stock often already carry a lender-mandated fire policy (one study of loan-financed micro enterprises found 94% did). Existing cover is not screened out in the demo; the pilot must do that.
+- **Addressable market is an assumption.** Shops that borrowed against stock often already carry a lender-mandated fire policy (one study of loan-financed micro enterprises found 94% did). The demo asks about it and quotes only the gaps, but it **takes the merchant's word**: it cannot check that the lender's policy exists, covers the stock or is in force, so the quote says to check. Verifying it (lender data, or a policy upload read by the model) is not built, and the pilot must measure how many merchants answer yes.
+- **One risk factor, so fire-free pricing is an approximation.** The demo risk model scores the whole shop with a single relative-risk factor. For a package without a fire section it prices from the same shop with the fire-only answers set to the typical shop, so fire answers do not load the other lines. A real filing would rate each peril separately.
+- **The accuracy scoreboard is small and written by the team.** 45 sentences, labelled by hand, not tuned to any reader, not an independent benchmark. The offline rules score 91.1% fully right on it (I fixed five real parser bugs it exposed; the four it still misses, including a prompt injection and a double negation, are left in on purpose). **Gemini and Claude have not been scored in the build sandbox** (its network blocks both). Run `python scripts/run_eval.py` with a key, or press *Run the check* in the AI checks tab, to get their numbers.
+- **The validator stops invalid values, not plausible lies.** It cannot tell that "3 staff" or "I have a guard" is false; those are bounded by the filed band, the photo cross-check and the surveyor referral, and a reader that obeys an injection to set an in-range value is counted as a miss on the scoreboard.
 - **Surveyor line is configurable, not settled.** See the regulatory table. Confirm the fire figure with the partner insurer before relying on it.
 - `GET /api/photos/{id}` serves claim photos by random id for the reviewer view; a real build needs authenticated, scoped access.
 - No logo or brand assets of Paytm or any insurer are used.
@@ -143,12 +152,12 @@ flowchart LR
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q            # 103 tests, ~10 s, no network, no API key
+python -m pytest -q            # 154 tests, ~12 s, no network, no API key
 ```
 
 `tests/test_hardening.py` pins the bugs found by an independent security / API / silent-failure review (double pay, replayed consent and claim decisions, duplicate claims, NaN amounts, image bombs, audit-tail deletion, model `ack` carrying money, unusable photos moving the price, a failing model still shown as live).
 
-Covers: guardrail property test (2,000 random shops, NaN/inf requests), stock model monotonicity, monotonic-constraint check on the risk model, reason codes and levers, a 13-case Hinglish/Hindi/English parser table, validator and prompt-injection rejection, Claude request shape / forced tool choice / fallback on 401, 429, 500 / malformed responses (mocked transport), claims routing for fire, theft, unchanged, blurry, early, over-limit and re-used photos (own and another merchant's), consent gating and purpose limitation, revoke with and without a policy, audit tamper detection, pilot maths, and upload validation.
+Covers: guardrail property test (2,000 random shops, NaN/inf requests), stock model monotonicity, monotonic-constraint check on the risk model, reason codes and levers, a Hinglish/Hindi/English parser table (now including the lender-cover question and its "not sure" cases), lender-cover quotes (no fire line, lower total, fire answers do not move the price, fire claims refused, theft claims still work), the red-team endpoint (hacked model output, out-of-range and nested values, NaN/infinity loadings, prompt injection saves nothing), the accuracy scorer (perfect, obedient, leaking, crashing and rate-limited readers), golden-label integrity, validator and prompt-injection rejection, Claude request shape / forced tool choice / fallback on 401, 429, 500 / malformed responses (mocked transport), claims routing for fire, theft, unchanged, blurry, early, over-limit and re-used photos (own and another merchant's), consent gating and purpose limitation, revoke with and without a policy, audit tamper detection, pilot maths, and upload validation.
 
 ---
 
@@ -194,9 +203,11 @@ app/
   compliance.py          consent purposes and notice
   store.py               SQLite: sessions, consents, hash-chained audit, photos, policies, claims, events
   pilot.py               pilot metric, Wilson interval, decision rule, simulated cohort
+  redteam.py             side-effect-free "try to trick the AI" checks (reader, hacked model output, price)
+  accuracy/              hand-labelled golden set and the scorer behind the AI accuracy scoreboard
   synthetic.py           five merchant personas and deterministic settlement series
 web/                     single-page UI (vanilla JS), sample photos, Poppins, Hind and Inter digits (SIL OFL)
-scripts/                 make_sample_images.py, record_demo.py
+scripts/                 make_sample_images.py, record_demo.py, run_eval.py (score the active reader from the terminal)
 tests/                   pytest suite
 ```
 

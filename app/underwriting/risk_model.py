@@ -115,6 +115,18 @@ def _predict(rows: list[dict]) -> np.ndarray:
     return np.maximum(0.3, get_model().model.predict(x))
 
 
+FIRE_ONLY = ("fire_hazard", "lpg_or_fryer", "extinguisher", "wiring_concern")
+
+
+def without_fire_factors(feats: dict) -> dict:
+    """The same shop with the fire-only answers set to the typical-shop reference.
+
+    Used to price a package that has no fire section: the merchant's gas cylinder or old wiring must not raise the
+    premium on theft, devices, staff or liability cover. The passport still shows the real fire answers (they matter
+    for safety coaching); only the price ignores them."""
+    return {**feats, **{f: REF[f] for f in FIRE_ONLY}}
+
+
 def requested_loading(relative_risk: float) -> float:
     return LOADING_SCALE * (relative_risk - 1.0)
 

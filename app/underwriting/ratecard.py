@@ -45,8 +45,11 @@ def clamp_loading(card: FiledRateCard, requested: float) -> dict:
 
 
 def price(card: FiledRateCard, *, trade: str, stock: float, fixtures: float, devices: float,
-          staff: int, requested_loading: float, peak_topup_si: float = 0.0) -> dict:
-    """Price a shop package from the filed card, with the loading guardrail applied."""
+          staff: int, requested_loading: float, peak_topup_si: float = 0.0, include_fire: bool = True) -> dict:
+    """Price a shop package from the filed card, with the loading guardrail applied.
+
+    include_fire=False is for a merchant whose lender already insures the shop against fire: we then quote only the
+    gaps (theft, devices, staff, liability) and never sell a second fire policy."""
     fire_si = stock + fixtures
     lines = [
         {"key": "fire", "sum_insured": round(fire_si),
@@ -58,6 +61,8 @@ def price(card: FiledRateCard, *, trade: str, stock: float, fixtures: float, dev
         {"key": "accident", "sum_insured": None, "premium": staff * card.accident_per_head},
         {"key": "liability", "sum_insured": 500_000, "premium": card.liability_flat[trade]},
     ]
+    if not include_fire:
+        lines = [l for l in lines if l["key"] != "fire"]
     subtotal = sum(l["premium"] for l in lines)
     guard = clamp_loading(card, requested_loading)
     loading_amount = subtotal * guard["applied"]
@@ -67,7 +72,7 @@ def price(card: FiledRateCard, *, trade: str, stock: float, fixtures: float, dev
     # Optional peak-season top-up: fire + burglary rate on the extra stock for 60 days.
     topup = None
     if peak_topup_si > 0:
-        rate = (card.fire_per_mille[trade] + card.burglary_per_mille[trade]) / 1000.0
+        rate = ((card.fire_per_mille[trade] if include_fire else 0.0) + card.burglary_per_mille[trade]) / 1000.0
         base = peak_topup_si * rate * (60 / 365)
         topup_net = base * (1 + guard["applied"])
         topup = {"extra_sum_insured": round(peak_topup_si), "days": 60,

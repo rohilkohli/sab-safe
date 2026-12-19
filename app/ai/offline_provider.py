@@ -14,11 +14,12 @@ class OfflineProvider:
 
     def extract(self, step: str, text: str, language: str, context: dict) -> Extraction:
         t0 = time.time()
-        fields, rejected = validate_fields(step, rules.extract(step, text))
+        raw = rules.extract(step, text)
+        fields, rejected = validate_fields(step, raw)
         lang = "hi" if rules.has_devanagari(text) else language
         ack = rules.ACK.get(lang, rules.ACK["en"])[0] if fields else None
         return Extraction(fields=fields, ack=ack, source="offline_rules", model=self.model,
-                          latency_ms=int((time.time() - t0) * 1000), rejected=rejected)
+                          latency_ms=int((time.time() - t0) * 1000), rejected=rejected, proposed=dict(raw))
 
     def observe_photo(self, image: bytes, media_type: str, context: dict) -> dict:
         img = imaging.load(image)

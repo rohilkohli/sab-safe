@@ -15,13 +15,16 @@ STEP_FIELDS = {
     "stock": ["stock_confirmed", "stock_value_inr"],
     "hazards": ["lpg_or_fryer", "extinguisher", "wiring_concern"],
     "premises": ["staff", "night_cover"],
+    "cover": ["existing_fire_cover", "existing_cover_unsure"],
 }
 STEP_REQUIRED = {
     "stock": ["stock_confirmed"],
     "hazards": ["lpg_or_fryer", "extinguisher", "wiring_concern"],   # unanswered is never treated as "wiring is fine"
     "premises": ["staff", "night_cover"],
+    "cover": ["existing_fire_cover"],
 }
-BOOL_FIELDS = {"stock_confirmed", "lpg_or_fryer", "extinguisher", "wiring_concern", "night_cover"}
+BOOL_FIELDS = {"stock_confirmed", "lpg_or_fryer", "extinguisher", "wiring_concern", "night_cover",
+               "existing_fire_cover", "existing_cover_unsure"}
 PHOTO_KEYS = ("is_shop_interior", "image_quality_ok", "extinguisher_visible", "lpg_cylinder_visible", "wiring_concern",
               "night_protection_visible", "clutter", "notes")
 
@@ -47,6 +50,7 @@ class Extraction:
     latency_ms: int = 0
     rejected: list = field(default_factory=list)
     note: str | None = None       # e.g. "gemini_error: http 429, used offline rules"
+    proposed: dict = field(default_factory=dict)   # what the reader returned BEFORE validation (for the AI-checks tab; never used for pricing)
 
 
 class Provider(Protocol):

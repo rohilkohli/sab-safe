@@ -6,7 +6,8 @@ MID = "fashion-corner"
 ALL = ["settlement_read", "ai_assess", "photo_ai"]
 
 
-def onboard(client, mid=MID, purposes=ALL, photo="baseline", hazards="gas nahi hai, extinguisher nahi hai, wiring purani hai"):
+def onboard(client, mid=MID, purposes=ALL, photo="baseline", hazards="gas nahi hai, extinguisher nahi hai, wiring purani hai",
+            cover="nahi, koi policy nahi hai"):
     s = client.post("/api/sessions", json={"merchant_id": mid, "language": "hinglish"}).json()
     sid = s["id"]
     assert client.post(f"/api/sessions/{sid}/consent", json={"purposes": purposes}).status_code == 200
@@ -15,6 +16,8 @@ def onboard(client, mid=MID, purposes=ALL, photo="baseline", hazards="gas nahi h
     r = client.post(f"/api/sessions/{sid}/message", json={"text": hazards}).json()
     assert r["step"] == "premises"
     r = client.post(f"/api/sessions/{sid}/message", json={"text": "3 log hain, raat ko guard nahi"}).json()
+    assert r["step"] == "cover", r
+    r = client.post(f"/api/sessions/{sid}/message", json={"text": cover}).json()
     if "photo_ai" in purposes:
         assert r["step"] == "photo"
         r = client.post(f"/api/sessions/{sid}/photo", data={"sample": f"{mid}_{photo}"}).json()
@@ -184,7 +187,7 @@ def test_pilot_console_and_simulated_label(client):
 def test_upload_validation(client):
     sid = client.post("/api/sessions", json={"merchant_id": MID}).json()["id"]
     client.post(f"/api/sessions/{sid}/consent", json={"purposes": ALL})
-    for t in ("haan sahi hai", "gas nahi, extinguisher nahi, wiring theek hai", "2 log, guard nahi"):
+    for t in ("haan sahi hai", "gas nahi, extinguisher nahi, wiring theek hai", "2 log, guard nahi", "nahi, koi policy nahi"):
         client.post(f"/api/sessions/{sid}/message", json={"text": t})
     r = client.post(f"/api/sessions/{sid}/photo", files={"file": ("x.jpg", b"not an image", "image/jpeg")})
     assert r.status_code == 400
@@ -207,7 +210,7 @@ def test_whole_journey_with_gemini_provider_on_mocked_transport(tmp_path):
     from app.main import create_app
 
     answers = {"record_answers": {"stock_confirmed": True, "lpg_or_fryer": False, "extinguisher": False, "wiring_concern": True,
-                                  "staff": 3, "night_cover": False, "ack": "ठीक है।"},
+                                  "staff": 3, "night_cover": False, "existing_fire_cover": False, "ack": "ठीक है।"},
                "record_shop_observations": {"image_quality_ok": True, "clutter": 0.4, "notes": "tidy", "wiring_concern": True},
                "record_claim_observations": {"summary": "smoke marks visible", "damage_visible": True, "concerns": []}}
 

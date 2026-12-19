@@ -18,16 +18,24 @@ CLAUSE_SPLIT = re.compile(r"[,;.\n]|\b(?:aur|and|lekin|par|but|magar|jabki)\b|(?
 LPG_KW = ["gas", "cylinder", "cylindar", "silendar", "lpg", "bhatti", "fryer", "kadhai", "kadai", "chulha", "chulah",
           "stove", "tandoor", "गैस", "सिलेंडर", "सिलिंडर", "भट्टी", "कढ़ाई", "कड़ाही", "चूल्हा", "फ्रायर", "तंदूर"]
 EXT_KW = ["extinguisher", "extinguishar", "extingisher", "exting", "fire safety", "agni", "bujhane", "bujhaane",
-          "एक्सटिंग्विशर", "अग्निशामक", "आग बुझाने", "फायर"]
+          "एक्सटिंग्विशर", "अग्निशामक", "आग बुझाने", "बुझाने", "फायर"]
 WIRING_KW = ["wiring", "wire", "taar", "board", "extension", "spark", "वायरिंग", "तार", "बिजली"]
 WIRING_BAD = ["purani", "puraani", "old", "kharab", "spark", "overload", "loose", "dheeli", "tuta", "ढीली", "पुरानी",
-              "खराब", "स्पार्क", "ओवरलोड"]
+              "खराब", "स्पार्क", "ओवरलोड", "problem", "issue", "dikkat", "pareshani", "दिक्कत", "परेशानी", "समस्या"]
 WIRING_GOOD = ["theek", "thik", "sahi", "nayi", "nayee", "naya", "new", "good", "fine", "ठीक", "सही", "नई", "नया"]
 GUARD_KW = ["guard", "watchman", "chowkidar", "cctv", "camera", "alarm", "गार्ड", "चौकीदार", "कैमरा", "सीसीटीवी", "अलार्म"]
-STAFF_KW = ["staff", "log", "employee", "worker", "naukar", "kaamgaar", "kamgar", "helper", "ladke", "ladka", "karmchari",
-            "स्टाफ", "लोग", "नौकर", "कर्मचारी", "कारीगर", "लड़के", "हेल्पर"]
+STAFF_KW = ["staff", "log", "people", "persons", "members", "aadmi", "employee", "worker", "naukar", "kaamgaar", "kamgar", "helper",
+            "ladke", "ladka", "karmchari", "स्टाफ", "लोग", "आदमी", "नौकर", "कर्मचारी", "कारीगर", "लड़के", "हेल्पर"]
 ALONE_KW = ["akela", "akele", "akeli", "alone", "sirf main", "sirf mai", "अकेला", "अकेले", "अकेली"]
 NOTHING = {"kuch nahi", "kuch nahin", "nothing", "none", "कुछ नहीं", "कुछ नही", "kuch bhi nahi"}
+# "I don't know" must never be read as a plain "no": the merchant may already be insured through the lender.
+DONT_KNOW = ["pata nahi", "pata nhi", "pta nahi", "nahi pata", "nhi pata", "nahin pata", "maloom nahi", "malum nahi", "yaad nahi", "not sure", "dont know", "don't know",
+             "do not know", "no idea", "unsure", "i am not certain", "dekhna padega", "dekhne padenge", "check karna",
+             "पता नहीं", "पता नही", "मालूम नहीं", "याद नहीं", "देखना पड़ेगा", "देखने पड़ेंगे"]
+# On the lender-cover question only, "maybe" also means "not sure": keep fire in the quote and tell them to ask the bank.
+COVER_UNSURE = DONT_KNOW + ["shayad", "maybe", "perhaps", "शायद"]
+# "saade teen lakh" = 3.5 lakh. The Devanagari word is spelled three ways: nukta as a separate mark, precomposed, or no nukta.
+HALF_MORE = {"saade", "sade", "\u0938\u093e\u0922\u093c\u0947", "\u0938\u093e\u095d\u0947", "\u0938\u093e\u0922\u0947"}
 
 NUM_WORDS = {
     "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "chhah": 6, "che": 6,
@@ -65,6 +73,11 @@ def parse_amount(text: str) -> int | None:
             unit = UNITS[tk]
             prev = toks[i - 1] if i > 0 else None
             if prev is not None:
+                half = i > 1 and toks[i - 2] in HALF_MORE
+                if half and re.fullmatch(r"\d+(\.\d+)?", prev):
+                    return int((float(prev) + 0.5) * unit)
+                if half and prev in NUM_WORDS:
+                    return int((NUM_WORDS[prev] + 0.5) * unit)
                 if re.fullmatch(r"\d+(\.\d+)?", prev):
                     return int(float(prev) * unit)
                 if prev in SPECIAL:
@@ -106,11 +119,17 @@ def _negated(clause: str) -> bool:
     return any(t in NEG for t in tokens(clause))
 
 
+def _unsure(text: str) -> bool:
+    n = norm(text)
+    return any(k in n for k in DONT_KNOW)
+
+
 def presence(text: str, kws: list[str]) -> bool | None:
-    """True/False if a clause mentions the keyword (False when negated), None when not mentioned."""
+    """True/False if a clause mentions the keyword (False when negated), None when not mentioned.
+    A clause that says "no idea" / "pata nahi" is not an answer, so it is skipped: unknown is never read as "no"."""
     found = None
     for c in _clauses(text):
-        if _clause_has(c, kws):
+        if _clause_has(c, kws) and not _unsure(c):
             found = not _negated(c)
             if found is False:
                 return False
@@ -141,7 +160,7 @@ def extract(step: str, text: str) -> dict:
         if amt is not None:
             out["stock_confirmed"] = False
             out["stock_value_inr"] = amt
-        elif yn is not None:
+        elif yn is not None and not _unsure(text):
             out["stock_confirmed"] = yn
     elif step == "hazards":
         lpg, ext = presence(text, LPG_KW), presence(text, EXT_KW)
@@ -152,7 +171,7 @@ def extract(step: str, text: str) -> dict:
         if ext is not None:
             out["extinguisher"] = ext
         for c in _clauses(text):
-            if _clause_has(c, WIRING_KW):
+            if _clause_has(c, WIRING_KW) and not _unsure(c):
                 if _clause_has(c, WIRING_BAD) and not _negated(c):
                     out["wiring_concern"] = True
                 elif _clause_has(c, WIRING_GOOD) or _negated(c):
@@ -176,6 +195,15 @@ def extract(step: str, text: str) -> dict:
             out["night_cover"] = g
         elif nothing_said(text):
             out["night_cover"] = False
+    elif step == "cover":
+        n = norm(text)
+        if any(k in n for k in COVER_UNSURE):
+            out["existing_fire_cover"] = False        # keep them covered for now, but say so out loud in the quote
+            out["existing_cover_unsure"] = True
+        else:
+            yn = yes_no(text)
+            if yn is not None:
+                out["existing_fire_cover"] = yn
     return out
 
 

@@ -44,6 +44,11 @@ QUESTIONS = {
         "hinglish": "Dukaan mein aapke alawa kitne log kaam karte hain? Aur kya raat ko guard ya CCTV hai?",
         "en": "Besides you, how many people work in the shop? And is there a night guard or CCTV?",
     },
+    "cover": {
+        "hi": "एक और बात, ताकि आपको दो बार पैसे न देने पड़ें: क्या लोन के साथ बैंक ने इस दुकान की फायर पॉलिसी करवाई है? हाँ, नहीं, या पता नहीं?",
+        "hinglish": "Ek aur baat, taaki aapko do baar paisa na dena pade: kya loan ke saath bank ne is dukaan ki fire policy karwayi hai? Haan, nahi, ya pata nahi?",
+        "en": "One more thing, so you do not pay twice: did your bank or lender make you take a fire policy for this shop, for example with a loan? Yes, no, or not sure?",
+    },
     "photo": {
         "hi": "आख़िर में, दुकान के अंदर की एक साफ़ फ़ोटो भेजिए। यही आगे क्लेम में तुलना के काम आएगी।",
         "hinglish": "Aakhir mein, dukaan ke andar ki ek saaf photo bhejiye. Yehi aage claim mein tulna ke kaam aayegi.",
@@ -81,6 +86,10 @@ CLARIFY = {
         "hi": "क्या रात को गार्ड या CCTV है? हाँ या नहीं बताइए।",
         "hinglish": "Kya raat ko guard ya CCTV hai? Haan ya nahi batayein.",
         "en": "Is there a night guard or CCTV? Yes or no please."},
+    "existing_fire_cover": {
+        "hi": "क्या बैंक या लोन के साथ इस दुकान की फायर पॉलिसी पहले से है? हाँ, नहीं, या पता नहीं बताइए।",
+        "hinglish": "Kya bank ya loan ke saath is dukaan ki fire policy pehle se hai? Haan, nahi, ya pata nahi batayein.",
+        "en": "Is there already a fire policy on this shop through your bank or a loan? Say yes, no, or not sure."},
 }
 NOT_UNDERSTOOD = {
     "hi": "माफ़ कीजिए, मैं समझ नहीं पाया।", "hinglish": "Maaf kijiye, main samajh nahi paya.", "en": "Sorry, I did not catch that.",
@@ -91,7 +100,7 @@ VALUE_REJECTED = {
     "en": "I can't use that amount (it must be between ₹10,000 and ₹5 crore).",
 }
 
-NEXT_STEP = {"stock": "hazards", "hazards": "premises", "premises": "photo"}
+NEXT_STEP = {"stock": "hazards", "hazards": "premises", "premises": "cover", "cover": "photo"}
 
 TRADE_LABEL = {"kirana": "general store", "sweets": "sweet shop", "electronics": "electronics shop",
                "pharmacy": "pharmacy", "garments": "garment shop"}

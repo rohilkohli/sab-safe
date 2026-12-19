@@ -95,7 +95,7 @@ class GeminiProvider:
         fields, rejected = validate_fields(step, raw)
         ack = safe_ack(ack)
         return Extraction(fields=fields, ack=ack, source="gemini", model=self.model,
-                          latency_ms=int((time.time() - t0) * 1000), rejected=rejected)
+                          latency_ms=int((time.time() - t0) * 1000), rejected=rejected, proposed=dict(raw))
 
     def observe_photo(self, image: bytes, media_type: str, context: dict) -> dict:
         parts = [_img(image, media_type), {"text": f"Trade: {context.get('trade', 'unknown')}. Assess this shop photo."}]

@@ -247,7 +247,7 @@ def test_all_null_vision_result_is_inconclusive_not_clean(tmp_path):
     def handler(request):
         name = json.loads(request.content)["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"][0]
         args = {"record_answers": {"stock_confirmed": True, "lpg_or_fryer": False, "extinguisher": False, "wiring_concern": True,
-                               "staff": 3, "night_cover": False, "ack": "ठीक है।"},
+                               "staff": 3, "night_cover": False, "existing_fire_cover": False, "ack": "ठीक है।"},
                 "record_shop_observations": {"image_quality_ok": True, "clutter": 0.3, "notes": "n"},
                 "record_claim_observations": {"summary": "cannot tell"}}[name]
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"functionCall": {"name": name, "args": args}}]}}]})

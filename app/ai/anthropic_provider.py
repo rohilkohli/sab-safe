@@ -50,6 +50,8 @@ TOOL_ANSWERS = {
         "wiring_concern": {"type": "boolean", "description": "Step 'hazards': wiring is old, sparking or overloaded."},
         "staff": {"type": "integer", "description": "Step 'premises': number of employees besides the owner (0 if alone)."},
         "night_cover": {"type": "boolean", "description": "Step 'premises': a night guard or CCTV is present."},
+        "existing_fire_cover": {"type": "boolean", "description": "Step 'cover': true if a bank or lender already made them take a fire policy for this shop, false if there is none or they are unsure."},
+        "existing_cover_unsure": {"type": "boolean", "description": "Step 'cover': true only if the merchant says they do not know whether such a policy exists."},
         "ack": {"type": "string", "description": "One short acknowledgement in the merchant's language and script. No question."},
     }, "required": ["ack"]},
 }
@@ -124,7 +126,7 @@ class ClaudeProvider:
         fields, rejected = validate_fields(step, raw)
         ack = safe_ack(ack)
         return Extraction(fields=fields, ack=ack, source="claude", model=self.model,
-                          latency_ms=int((time.time() - t0) * 1000), rejected=rejected)
+                          latency_ms=int((time.time() - t0) * 1000), rejected=rejected, proposed=dict(raw))
 
     def observe_photo(self, image: bytes, media_type: str, context: dict) -> dict:
         content = [{"type": "image", "source": {"type": "base64", "media_type": media_type, "data": _b64(image)}},

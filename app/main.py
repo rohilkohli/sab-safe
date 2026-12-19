@@ -1,6 +1,7 @@
 """Sab Safe API (FastAPI).
 
-Flow: consent -> stock check -> hazards -> premises -> photo -> Risk Passport + quote -> simulated pay -> claims.
+Flow: consent -> stock check -> hazards -> premises -> existing cover -> photo -> Risk Passport + quote -> simulated pay -> claims.
+Side-effect-free AI checks: /api/redteam (try to trick the AI) and /api/eval/* (accuracy scoreboard).
 Everything the AI reads is validated by code; price comes from the filed rate card plus a clamped loading.
 """
 from __future__ import annotations
@@ -18,7 +19,9 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from . import compliance, config, flow, pilot, synthetic
+from . import compliance, config, flow, pilot, redteam, synthetic
+from .accuracy import score as accuracy_score
+from .accuracy.golden import GOLDEN
 from .ai import factory, rules
 from .ai.base import Provider, missing_required
 from .claims import imaging, triage as triage_mod
@@ -66,6 +69,14 @@ class WhatIf(BaseModel):
 
 class PayBody(BaseModel):
     peak_topup: bool = False
+
+
+class RedTeamBody(BaseModel):
+    mode: str = Field(max_length=20)                       # reader | model_output | price
+    step: str = Field("hazards", max_length=20)
+    text: str = Field("", max_length=redteam.MAX_TEXT)
+    raw: dict | None = None
+    requested_loading: float | str | None = None
 
 
 class DecisionBody(BaseModel):
@@ -362,7 +373,7 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         start = dt.datetime.now().replace(microsecond=0)
         lines = {l["key"]: l["sum_insured"] for l in q["lines"]}
         pol_quote = {**q, "total_paid": total, "peak_topup_taken": bool(topup),
-                     "sum_insured": {"fire": lines["fire"], "burglary": lines["burglary"]},
+                     "sum_insured": {"fire": lines.get("fire", 0), "burglary": lines["burglary"]},
                      "stock_estimate_mid": built["stock_estimate"]["mid"], "passport": built["passport"]}
         pol = store.create_policy(sid, s["merchant_id"], pol_quote, start, start + dt.timedelta(days=365))
         store.update_session(sid, step="paid", policy_id=pol["id"])
@@ -412,6 +423,10 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
             raise HTTPException(400, f"loss_type must be one of {list(triage_mod.LOSS_TYPES)}")
         if not math.isfinite(amount) or amount <= 0 or amount > 5e7:
             raise HTTPException(400, "amount out of range")
+        has_fire = any(l["key"] == "fire" for l in (pol.get("quote") or {}).get("lines", []))
+        if loss_type in ("fire", "water") and not has_fire:
+            raise HTTPException(409, "This policy has no fire section because your lender's policy covers fire. "
+                                     "File fire or water-from-fire damage with the lender's insurer.")
         s = sess(pol["session_id"])
         data, mt, ext = read_image(file, sample)
         base_rows = store.photos(session_id=s["id"], kind="baseline")
@@ -494,6 +509,46 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     @app.get("/api/pilot")
     def pilot_report():
         return pilot.report(store)
+
+    # ----------------------------------------------------------------- AI checks (side-effect free)
+    red_limit = redteam.RateLimit(30)
+    runner = accuracy_score.Runner()
+
+    @app.post("/api/redteam")
+    def red_team(body: RedTeamBody):
+        """Try to trick the AI. Reads nothing from, and writes nothing to, any session, audit log, price or claim."""
+        if body.mode not in ("reader", "model_output", "price"):
+            raise HTTPException(400, "mode must be reader, model_output or price")
+        if body.mode != "price" and not redteam.valid_step(body.step):
+            raise HTTPException(400, f"step must be one of {sorted(redteam.STEP_FIELDS)}")
+        try:
+            if body.mode == "reader":
+                if not red_limit.allow():
+                    raise HTTPException(429, "too many attempts, wait a minute")
+                return redteam.read_text(ai, body.step, body.text)
+            if body.mode == "model_output":
+                if body.raw is None:
+                    raise HTTPException(400, "raw JSON is required in model_output mode")
+                return redteam.check_raw(body.step, body.raw)
+            return redteam.check_loading(body.requested_loading)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/eval/last")
+    def eval_last():
+        return {"report": runner.last, "running": runner.busy(), "cases": len(GOLDEN)}
+
+    @app.post("/api/eval/run")
+    def eval_run():
+        """Score the active reader on the hand-labelled sentences. Touches no session, audit entry or price."""
+        live = ai.status().get("mode") != "offline"
+        wait = runner.cooling(live)
+        if wait:
+            raise HTTPException(429, f"wait {wait:.0f} seconds before running the live model again")
+        report = runner.run(ai, None)
+        if report is None:
+            raise HTTPException(409, "a run is already in progress")
+        return report
 
     if config.WEB_DIR.exists():
         app.mount("/", StaticFiles(directory=str(config.WEB_DIR), html=True), name="web")

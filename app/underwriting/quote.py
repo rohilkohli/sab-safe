@@ -66,17 +66,24 @@ def build(merchant: dict, series: list[dict], answers: dict, photo: dict | None,
     staff = int(answers.get("staff", 2))
     topup_si = stock_model.peak_topup(est["mid"], summary["peak_ratio"])
 
+    # Fire is left out when the lender already insures the shop. The price then ignores fire-only answers.
+    include_fire = not bool(answers.get("existing_fire_cover"))
+    if not include_fire:
+        priced = risk_model.assess(risk_model.without_fire_factors(feats))
+        assessment = {**assessment, "requested_loading": priced["requested_loading"],
+                      "loading_note": "Fire is not in this quote (your lender covers it), so fire answers did not change the price."}
+
     quote = ratecard.price(card, trade=merchant["trade"], stock=stock_si, fixtures=merchant["fixtures_value"],
                            devices=merchant["devices_value"], staff=staff,
-                           requested_loading=assessment["requested_loading"], peak_topup_si=topup_si)
+                           requested_loading=assessment["requested_loading"], peak_topup_si=topup_si, include_fire=include_fire)
 
     # What would the premium be if the merchant fixed everything actionable?
     advice = risk_model.levers(feats)
     fixed_feats = risk_model.fix_all(feats)
-    fixed_assess = risk_model.assess(fixed_feats)
+    fixed_assess = risk_model.assess(fixed_feats if include_fire else risk_model.without_fire_factors(fixed_feats))
     fixed_quote = ratecard.price(card, trade=merchant["trade"], stock=stock_si, fixtures=merchant["fixtures_value"],
                                  devices=merchant["devices_value"], staff=staff,
-                                 requested_loading=fixed_assess["requested_loading"])
+                                 requested_loading=fixed_assess["requested_loading"], include_fire=include_fire)
     if_fixed = {"score": fixed_assess["score"], "band": fixed_assess["band"],
                 "requested_loading": fixed_assess["requested_loading"],
                 "applied_loading": fixed_quote["guardrail"]["applied"],
@@ -92,13 +99,23 @@ def build(merchant: dict, series: list[dict], answers: dict, photo: dict | None,
                 "reason": ("Modelled risk is well above what the filed rate band can price, or could not be computed; "
                            "cover is offered at the filed ceiling and a surveyor visit is recommended.") if need_referral else None}
 
+    cover_flags: list[dict] = []
+    if not include_fire:
+        cover_flags.append({"code": "fire_covered_by_lender",
+                            "text": "Fire cover is not in this quote because you told us your lender's policy already covers it. "
+                                    "Check that it covers your stock and is still in force."})
+    elif answers.get("existing_cover_unsure"):
+        cover_flags.append({"code": "fire_cover_unsure",
+                            "text": "You were not sure about an existing fire policy, so fire cover is included for now. "
+                                    "Ask your bank before you pay, so you do not pay twice."})
+
     return {
         "settlement": {k: summary[k] for k in ("days", "typical_daily", "peak_ratio", "cv", "trend_30d", "weekly")},
         "stock_estimate": {**est, "sum_insured": stock_si, "peak_topup_si": topup_si},
         "merged": merged,
-        "passport": {**assessment, "advice": advice, "if_fixed": if_fixed, "referral": referral},
+        "passport": {**assessment, "advice": advice, "if_fixed": if_fixed, "referral": referral, "fire_included": include_fire},
         "quote": quote,
-        "flags": stock_flags + obs_flags,
+        "flags": cover_flags + stock_flags + obs_flags,
         "answers_used": {"staff": staff, "night_cover": bool(answers.get("night_cover", False)),
                          "stock_declared": declared},
     }
