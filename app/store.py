@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import hmac
 import json
 import sqlite3
 import threading
 import uuid
 from pathlib import Path
+
+from . import config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions(
@@ -18,7 +21,7 @@ CREATE TABLE IF NOT EXISTS consents(
   granted_at TEXT, expires_at TEXT, revoked_at TEXT);
 CREATE TABLE IF NOT EXISTS audit(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, session_id TEXT, type TEXT, model_version TEXT,
-  inputs_digest TEXT, payload TEXT, prev_hash TEXT, hash TEXT);
+  inputs_digest TEXT, payload TEXT, prev_hash TEXT, hash TEXT, sig TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS photos(
   id TEXT PRIMARY KEY, session_id TEXT, merchant_id TEXT, kind TEXT, path TEXT, dhash TEXT, sha256 TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS policies(
@@ -47,9 +50,10 @@ def digest(obj) -> str:
 
 
 class Store:
-    def __init__(self, db_path: Path):
+    def __init__(self, db_path: Path, signing_key: str | None = None):
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self.path = db_path
+        self._signing_key = config.AUDIT_SIGNING_KEY if signing_key is None else signing_key.strip()
         self._lock = threading.RLock()
         self._c = sqlite3.connect(str(db_path), check_same_thread=False)
         self._c.row_factory = sqlite3.Row
@@ -57,7 +61,13 @@ class Store:
             self._c.execute("PRAGMA journal_mode=WAL")
             self._c.execute("PRAGMA busy_timeout=5000")
             self._c.executescript(SCHEMA)
+            cols = {r[1] for r in self._c.execute("PRAGMA table_info(audit)").fetchall()}
+            if "sig" not in cols:
+                self._c.execute("ALTER TABLE audit ADD COLUMN sig TEXT DEFAULT ''")
             self._c.commit()
+
+    def _hmac(self, msg: str) -> str:
+        return hmac.new(self._signing_key.encode("utf-8"), msg.encode("utf-8"), hashlib.sha256).hexdigest()
 
     # ---- helpers
     def _run(self, sql: str, args: tuple = ()):
@@ -119,21 +129,26 @@ class Store:
     def consents(self, sid: str) -> list[dict]:
         return self._all("SELECT purpose, notice_version, language, granted_at, expires_at, revoked_at FROM consents WHERE session_id=? ORDER BY id", (sid,))
 
-    # ---- audit (hash chained)
+    # ---- audit (hash chained, optionally HMAC-SHA256 signed with external key)
     def audit(self, session_id: str | None, type_: str, *, model_version: str = "", inputs: object = None, payload: dict | None = None) -> dict:
         with self._lock:
             last = self._one("SELECT hash FROM audit ORDER BY id DESC LIMIT 1")
             prev = last["hash"] if last else GENESIS
             ts, body = now_iso(), canon(payload or {})
             idig = digest(inputs) if inputs is not None else ""
-            h = hashlib.sha256("|".join([prev, ts, session_id or "", type_, model_version, idig, body]).encode()).hexdigest()
-            cur = self._c.execute("INSERT INTO audit(ts,session_id,type,model_version,inputs_digest,payload,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?)",
-                                  (ts, session_id, type_, model_version, idig, body, prev, h))
+            raw = "|".join([prev, ts, session_id or "", type_, model_version, idig, body])
+            h = hashlib.sha256(raw.encode()).hexdigest()
+            sig = self._hmac(f"{raw}|{h}") if self._signing_key else ""
+            cur = self._c.execute("INSERT INTO audit(ts,session_id,type,model_version,inputs_digest,payload,prev_hash,hash,sig) VALUES(?,?,?,?,?,?,?,?,?)",
+                                  (ts, session_id, type_, model_version, idig, body, prev, h, sig))
+            head_val = f"{cur.lastrowid}|{h}"
             # Head anchor kept outside the chained table: deleting trailing rows (or all rows) no longer verifies.
-            self._c.execute("INSERT INTO meta(k,v) VALUES('audit_head',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
-                            (f"{cur.lastrowid}|{h}",))
+            self._c.execute("INSERT INTO meta(k,v) VALUES('audit_head',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (head_val,))
+            if self._signing_key:
+                self._c.execute("INSERT INTO meta(k,v) VALUES('audit_head_sig',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                                (self._hmac(head_val),))
             self._c.commit()
-        return {"ts": ts, "type": type_, "hash": h}
+        return {"ts": ts, "type": type_, "hash": h, "sig": sig}
 
     def audit_entries(self, session_id: str | None = None, limit: int = 200) -> list[dict]:
         if session_id:
@@ -146,18 +161,45 @@ class Store:
 
     def verify_audit(self) -> dict:
         prev, n = GENESIS, 0
+        signed = bool(self._signing_key)
         for r in self._all("SELECT * FROM audit ORDER BY id"):
-            expect = hashlib.sha256("|".join([prev, r["ts"], r["session_id"] or "", r["type"], r["model_version"],
-                                              r["inputs_digest"], r["payload"]]).encode()).hexdigest()
+            raw = "|".join([prev, r["ts"], r["session_id"] or "", r["type"], r["model_version"],
+                            r["inputs_digest"], r["payload"]])
+            expect = hashlib.sha256(raw.encode()).hexdigest()
             if r["prev_hash"] != prev or r["hash"] != expect:
-                return {"ok": False, "entries": n, "broken_at": r["id"]}
+                return {"ok": False, "entries": n, "broken_at": r["id"], "signed": signed}
+            if signed:
+                expect_sig = self._hmac(f"{raw}|{expect}")
+                if not hmac.compare_digest(r.get("sig") or "", expect_sig):
+                    return {"ok": False, "entries": n, "broken_at": r["id"], "signed": True, "reason": "invalid hmac signature"}
             prev, n = r["hash"], n + 1
         head = self._one("SELECT v FROM meta WHERE k='audit_head'")
         last_id = self._one("SELECT MAX(id) AS m FROM audit")["m"]
         expected = f"{last_id}|{prev}" if n else None
         if (head["v"] if head else None) != expected:
-            return {"ok": False, "entries": n, "broken_at": "tail", "reason": "audit head does not match: rows were removed or replaced"}
-        return {"ok": True, "entries": n, "broken_at": None}
+            return {"ok": False, "entries": n, "broken_at": "tail", "signed": signed,
+                    "reason": "audit head does not match: rows were removed or replaced"}
+        if signed and expected is not None:
+            hs = self._one("SELECT v FROM meta WHERE k='audit_head_sig'")
+            if not hmac.compare_digest((hs["v"] if hs else ""), self._hmac(expected)):
+                return {"ok": False, "entries": n, "broken_at": "head_sig", "signed": True,
+                        "reason": "audit head signature invalid"}
+        return {"ok": True, "entries": n, "broken_at": None, "signed": signed}
+
+    def audit_checkpoint(self) -> dict:
+        v = self.verify_audit()
+        head = self._one("SELECT v FROM meta WHERE k='audit_head'")
+        hs = self._one("SELECT v FROM meta WHERE k='audit_head_sig'")
+        head_id, head_hash = (head["v"].split("|", 1) if head and "|" in head["v"] else (None, None))
+        return {
+            "entries": v["entries"],
+            "head_id": int(head_id) if head_id else None,
+            "head_hash": head_hash,
+            "head_sig": hs["v"] if hs else None,
+            "signed": v["signed"],
+            "verified_ok": v["ok"],
+            "exported_at": now_iso(),
+        }
 
     # ---- photos
     def add_photo(self, session_id: str, merchant_id: str, kind: str, path: str, dhash: int, sha: str) -> str:

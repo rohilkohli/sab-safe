@@ -209,16 +209,22 @@ def test_whole_journey_with_gemini_provider_on_mocked_transport(tmp_path):
     from app.ai.offline_provider import OfflineProvider
     from app.main import create_app
 
-    answers = {"record_answers": {"stock_confirmed": True, "lpg_or_fryer": False, "extinguisher": False, "wiring_concern": True,
-                                  "staff": 3, "night_cover": False, "existing_fire_cover": False, "ack": "ठीक है।"},
-               "record_shop_observations": {"image_quality_ok": True, "clutter": 0.4, "notes": "tidy", "wiring_concern": True},
-               "record_claim_observations": {"summary": "smoke marks visible", "damage_visible": True, "concerns": []}}
+    extract_ans = {"stock_confirmed": True, "lpg_or_fryer": False, "extinguisher": False, "wiring_concern": True,
+                   "staff": 3, "night_cover": False, "existing_fire_cover": False, "ack": "ठीक है।"}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        name = json.loads(request.content)["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"][0]
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"functionCall": {"name": name, "args": answers[name]}}]}}]})
+        if request.url.path.endswith("/decisions"):
+            return httpx.Response(200, json={"answers": {
+                "is_shop_interior": {"type": "noul", "noul": 0.95, "confidence": 0.95},
+                "image_quality_ok": {"type": "noul", "noul": 0.95, "confidence": 0.95},
+                "wiring_concern": {"type": "noul", "noul": 0.85, "confidence": 0.85},
+                "clutter": {"type": "score", "score": 1.6, "confidence": 0.80},
+                "damage_visible": {"type": "noul", "noul": 0.91, "confidence": 0.91},
+                "damage_severity": {"type": "score", "score": 1.5, "confidence": 0.78},
+            }})
+        return httpx.Response(200, json={"steps": [{"type": "model_output", "content": [{"type": "text", "text": json.dumps(extract_ans)}]}]})
 
-    prov = ResilientProvider(GeminiProvider("k", "gemini-3.8-flash", "https://api.example.test", transport=httpx.MockTransport(handler)),
+    prov = ResilientProvider(GeminiProvider("k", "gemini-4-hydrogen", "https://api.example.test", transport=httpx.MockTransport(handler)),
                              OfflineProvider())
     with TestClient(create_app(tmp_path, prov)) as c:
         h = c.get("/api/health").json()
@@ -226,7 +232,7 @@ def test_whole_journey_with_gemini_provider_on_mocked_transport(tmp_path):
         sid, review = onboard(c)
         q = review["build"]["quote"]
         assert q["total"] > 0 and q["guardrail"]["applied"] <= 0.25                       # filed band still binds
-        assert review["build"]["photo_observations"]["source"] == "gemini_vision"
+        assert review["build"]["photo_observations"]["source"] == "gemini_decision"
         pid = buy(c, sid)
         assert claim(c, pid, "fashion-corner_fire")["triage"]["route"] in {"fast_track", "needs_info", "surveyor"}
         entries = c.get("/api/audit").json()["entries"]

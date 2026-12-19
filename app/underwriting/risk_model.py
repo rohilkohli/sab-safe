@@ -10,6 +10,8 @@ HONEST LIMITS
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import threading
 from dataclasses import dataclass
@@ -81,10 +83,24 @@ class TrainedModel:
     model: HistGradientBoostingRegressor
     holdout_r2: float
     n_train: int
+    artifact_sha256: str = ""
 
 
 _lock = threading.Lock()
 _cached: TrainedModel | None = None
+
+
+def _compute_artifact_digest(holdout_r2: float, n_train: int) -> str:
+    spec = {
+        "version": MODEL_VERSION,
+        "features": FEATURES,
+        "monotonic": MONOTONIC,
+        "ref": REF,
+        "loading_scale": LOADING_SCALE,
+        "n_train": n_train,
+        "holdout_r2": round(holdout_r2, 6),
+    }
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def get_model() -> TrainedModel:
@@ -96,7 +112,8 @@ def get_model() -> TrainedModel:
             m = HistGradientBoostingRegressor(monotonic_cst=MONOTONIC, max_depth=4, max_iter=200,
                                               learning_rate=0.07, random_state=0)
             m.fit(xtr, ytr)
-            _cached = TrainedModel(m, float(r2_score(yte, m.predict(xte))), len(xtr))
+            r2 = float(r2_score(yte, m.predict(xte)))
+            _cached = TrainedModel(m, r2, len(xtr), _compute_artifact_digest(r2, len(xtr)))
         return _cached
 
 

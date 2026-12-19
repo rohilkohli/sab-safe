@@ -10,11 +10,12 @@ import datetime as dt
 import hashlib
 import io
 import math
+import secrets
 import threading
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -23,7 +24,7 @@ from . import compliance, config, flow, pilot, redteam, synthetic
 from .accuracy import score as accuracy_score
 from .accuracy.golden import GOLDEN
 from .ai import factory, rules
-from .ai.base import Provider, missing_required
+from .ai.base import Provider, missing_required, validate_fields
 from .claims import imaging, triage as triage_mod
 from .store import Store, digest
 from .underwriting import quote as quote_mod
@@ -84,6 +85,15 @@ class DecisionBody(BaseModel):
     note: str = Field("", max_length=1000)
 
 
+class TtsBody(BaseModel):
+    text: str = Field(max_length=300)
+    language: str = Field("hinglish", max_length=12)
+
+
+AUDIO_MIMES = {"audio/wav", "audio/mp3", "audio/mpeg", "audio/aac", "audio/ogg", "audio/flac", "audio/m4a", "audio/opus", "audio/webm"}
+MAX_AUDIO_UPLOAD = 5 * 1024 * 1024
+
+
 def create_app(data_dir: Path | None = None, provider: Provider | None = None) -> FastAPI:
     data_dir = Path(data_dir or config.DATA_DIR)
     upload_dir = data_dir / "uploads"
@@ -108,6 +118,16 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
 
     pay_lock = threading.Lock()
     claim_lock = threading.Lock()
+    api_limit = redteam.RateLimit(config.API_RATE_LIMIT_PER_MIN)
+
+    def require_reviewer(x_reviewer_token: str | None) -> None:
+        if config.REVIEWER_TOKEN:
+            if not x_reviewer_token or not secrets.compare_digest(x_reviewer_token, config.REVIEWER_TOKEN):
+                raise HTTPException(401, "reviewer authentication required")
+
+    def need_rate_slot() -> None:
+        if not api_limit.allow():
+            raise HTTPException(429, "too many requests, please wait a minute")
 
     def pay_ref(sid: str, pol_id: str) -> str:
         return "SIM-UPI-" + digest([sid, pol_id])[:10].upper()
@@ -163,6 +183,7 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
                              "clamped": q["guardrail"]["clamped"], "referral": p["referral"]["required"],
                              "reasons": [{"feature": r["feature"], "delta": r["delta"]} for r in p["reasons"]],
                              "flags": [f["code"] for f in built["flags"]], "rate_card": q["rate_card"]["version"],
+                             "model_digest": risk_model.get_model().artifact_sha256[:16],
                              "total": q["total"]})
         result = dict(s["result"] or {})
         result["build"] = built
@@ -204,7 +225,9 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     def health():
         m = risk_model.get_model()
         return {"ok": True, "ai": ai.status(),
-                "risk_model": {"version": risk_model.MODEL_VERSION, "trained_on": "synthetic", "holdout_r2": round(m.holdout_r2, 3), "n_train": m.n_train},
+                "risk_model": {"version": risk_model.MODEL_VERSION, "trained_on": "synthetic",
+                               "holdout_r2": round(m.holdout_r2, 3), "n_train": m.n_train,
+                               "artifact_sha256": m.artifact_sha256},
                 "rate_card": {"insurer": ratecard.DEFAULT_CARD.insurer, "version": ratecard.DEFAULT_CARD.version,
                               "loading_band": [ratecard.DEFAULT_CARD.loading_min, ratecard.DEFAULT_CARD.loading_max]}}
 
@@ -295,6 +318,7 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
 
     @app.post("/api/sessions/{sid}/message")
     def message(sid: str, body: MessageBody):
+        need_rate_slot()
         s = sess(sid)
         need_consent(sid, "settlement_read", "ai_assess")
         step = s["step"]
@@ -305,12 +329,28 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
             raise HTTPException(400, "empty message")
         lang = "hi" if rules.has_devanagari(text) else s["language"]
         ext = ai.extract(step, text, lang, {"question": question(s)})
-        answers = {**(s["answers"] or {}), **ext.fields}
+        applied_fields = dict(ext.fields)
+        consensus_conflicts: list[dict] = []
+        if ext.source != "offline_rules":
+            rule_fields, _ = validate_fields(step, rules.extract(step, text))
+            for k in list(applied_fields):
+                if k not in rule_fields:
+                    continue
+                av, rv = applied_fields[k], rule_fields[k]
+                if k == "stock_value_inr":
+                    if max(abs(av), abs(rv), 1) > 0 and abs(av - rv) / max(abs(av), abs(rv), 1) > 0.25:
+                        consensus_conflicts.append({"field": k, "llm": av, "rules": rv})
+                        applied_fields.pop(k, None)
+                elif av != rv:
+                    consensus_conflicts.append({"field": k, "llm": av, "rules": rv})
+                    applied_fields.pop(k, None)
+        answers = {**(s["answers"] or {}), **applied_fields}
         if answers.get("stock_confirmed") is True:
             answers.pop("stock_value_inr", None)
         store.audit(sid, "extraction", model_version=ext.model, inputs={"step": step, "text_digest": digest(text)},
-                    payload={"step": step, "fields": ext.fields, "rejected": ext.rejected, "source": ext.source,
-                             "latency_ms": ext.latency_ms, "note": ext.note})
+                    payload={"step": step, "fields": applied_fields, "rejected": ext.rejected, "source": ext.source,
+                             "latency_ms": ext.latency_ms, "note": ext.note,
+                             "pii_redacted": ext.pii_redacted, "consensus_conflicts": consensus_conflicts})
         missing = missing_required(step, answers)
         rejected_value = any(r["field"] == "stock_value_inr" for r in ext.rejected)
         s = store.update_session(sid, answers=answers)
@@ -320,7 +360,7 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
                 tail = (flow.pick(flow.VALUE_REJECTED, lang) + " " if rejected_value else "") + flow.pick(flow.QUESTIONS["stock_value"], lang)
             else:
                 tail = flow.pick(flow.CLARIFY[first], lang)
-            head = "" if rejected_value else (ext.ack if ext.fields and ext.ack else (flow.pick(flow.NOT_UNDERSTOOD, lang) if not ext.fields else ""))
+            head = "" if rejected_value else (ext.ack if applied_fields and ext.ack else (flow.pick(flow.NOT_UNDERSTOOD, lang) if not applied_fields else ""))
             reply, advanced = f"{head} {tail}".strip(), False
         else:
             nxt = flow.NEXT_STEP[step]
@@ -333,12 +373,14 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
                 reply = f"{head} {question(s)}"
             advanced = True
         out = view(sess(sid))
-        out.update({"reply": reply, "advanced": advanced, "understood": ext.fields, "rejected": ext.rejected,
+        out.update({"reply": reply, "advanced": advanced, "understood": applied_fields, "rejected": ext.rejected,
+                    "pii_redacted": ext.pii_redacted, "consensus_conflicts": consensus_conflicts,
                     "extraction": {"source": ext.source, "model": ext.model, "latency_ms": ext.latency_ms, "note": ext.note}})
         return out
 
     @app.post("/api/sessions/{sid}/photo")
     def photo(sid: str, file: UploadFile | None = File(None), sample: str | None = Form(None), skip: bool = Form(False)):
+        need_rate_slot()
         s = sess(sid)
         if s["step"] != "photo":
             raise HTTPException(409, "photo is not requested at this step")
@@ -348,11 +390,32 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
             compute(s, None)
             return view(sess(sid))
         data, mt, ext = read_image(file, sample)
-        obs = ai.observe_photo(data, mt, {"trade": merchant_of(s)["trade"]})
+        clean_bytes, clean_mt = imaging.sanitize_for_vlm(data)
+        obs = ai.observe_photo(clean_bytes, clean_mt, {"trade": merchant_of(s)["trade"]})
+        mh = imaging.multi_dhash(imaging.load(data))
+        reused_other = False
+        for r in store.photos():
+            if r["merchant_id"] == s["merchant_id"]:
+                continue
+            cand = [int(r["dhash"], 16)]
+            if Path(r["path"]).exists():
+                try:
+                    cmh = imaging.multi_dhash(imaging.load(Path(r["path"]).read_bytes()))
+                    cand = list(cmh.values())
+                except Exception:  # noqa: BLE001
+                    pass
+            if min(imaging.hamming(ch, kh) for ch in mh.values() for kh in cand) <= triage_mod.DUP_HAMMING:
+                reused_other = True
+                break
+        if reused_other:
+            obs["baseline_reused_elsewhere"] = True
         pid = save_photo(s, "baseline", data, ext)
         store.audit(sid, "photo_observed", model_version=str(obs.get("model", "")), inputs={"photo_sha256": hashlib.sha256(data).hexdigest()},
-                    payload={"photo_id": pid, "source": obs.get("source"), "observations": {k: obs.get(k) for k in
-                             ("is_shop_interior", "extinguisher_visible", "lpg_cylinder_visible", "wiring_concern", "clutter", "image_quality_ok", "notes")}})
+                    payload={"photo_id": pid, "source": obs.get("source"),
+                             "baseline_reused_elsewhere": reused_other,
+                             "calibrated": obs.get("calibrated"),
+                             "observations": {k: obs.get(k) for k in
+                                              ("is_shop_interior", "extinguisher_visible", "lpg_cylinder_visible", "wiring_concern", "clutter", "image_quality_ok", "notes")}})
         compute(sess(sid), obs)
         out = view(sess(sid))
         out["photo_id"] = pid
@@ -435,6 +498,7 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
     def file_claim(pid: str, loss_type: str = Form(...), amount: float = Form(...), description: str = Form("", max_length=1000),
                    sample: str | None = Form(None), file: UploadFile | None = File(None), demo_days_elapsed: int = Form(0),
                    idempotency_key: str | None = Header(None, max_length=80)):
+        need_rate_slot()
         with claim_lock:
             if idempotency_key and (done := store.claim_for_key(idempotency_key)):
                 return claim_view(store.get_claim(done))            # double-click or retry: same claim back
@@ -459,11 +523,21 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         data, mt, ext = read_image(file, sample)
         base_rows = store.photos(session_id=s["id"], kind="baseline")
         baseline = Path(base_rows[-1]["path"]).read_bytes() if base_rows else None
-        known = [{"owner": "same" if r["merchant_id"] == pol["merchant_id"] else "other", "kind": r["kind"], "dhash": int(r["dhash"], 16), "sha256": r["sha256"]}
-                 for r in store.photos()]
+        known = []
+        for r in store.photos():
+            item = {"owner": "same" if r["merchant_id"] == pol["merchant_id"] else "other", "kind": r["kind"],
+                    "dhash": int(r["dhash"], 16), "sha256": r["sha256"]}
+            if Path(r["path"]).exists():
+                try:
+                    cmh = imaging.multi_dhash(imaging.load(Path(r["path"]).read_bytes()))
+                    item["flip_dhash"], item["crop_dhash"] = cmh["flip"], cmh["crop"]
+                except Exception:  # noqa: BLE001
+                    pass
+            known.append(item)
         ai_ok = "photo_ai" in store.active_purposes(s["id"])
-        base_mt = MEDIA.get(Image.open(io.BytesIO(baseline)).format, (mt, ""))[0] if baseline else mt
-        vlm = ai.assess_claim(baseline, data, base_mt, loss_type, description, {"trade": merchant_of(s)["trade"]}) if ai_ok else None
+        clean_claim, clean_mt = imaging.sanitize_for_vlm(data)
+        clean_base = imaging.sanitize_for_vlm(baseline)[0] if baseline else None
+        vlm = ai.assess_claim(clean_base, clean_claim, clean_mt, loss_type, description, {"trade": merchant_of(s)["trade"]}) if ai_ok else None
         days = max(0, min(365, int(demo_days_elapsed)))
         now = dt.datetime.fromisoformat(pol["start_at"]) + dt.timedelta(days=days, minutes=5) if days else dt.datetime.now()
         tri = triage_mod.triage(loss_type=loss_type, amount=amount, description=description, claim_bytes=data,
@@ -493,7 +567,8 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         return claim_view(c)
 
     @app.post("/api/claims/{cid}/decision")
-    def decide(cid: str, body: DecisionBody):
+    def decide(cid: str, body: DecisionBody, x_reviewer_token: str | None = Header(None)):
+        require_reviewer(x_reviewer_token)
         c = store.get_claim(cid)
         if not c:
             raise HTTPException(404, "claim not found")
@@ -519,7 +594,8 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
         return p
 
     @app.get("/api/photos/{photo_id}")
-    def get_photo(photo_id: str):
+    def get_photo(photo_id: str, x_reviewer_token: str | None = Header(None)):
+        require_reviewer(x_reviewer_token)
         rows = [r for r in store.photos() if r["id"] == photo_id]
         if not rows or not Path(rows[0]["path"]).exists():
             raise HTTPException(404, "photo not found")
@@ -527,12 +603,82 @@ def create_app(data_dir: Path | None = None, provider: Provider | None = None) -
 
     # ----------------------------------------------------------------- oversight
     @app.get("/api/audit")
-    def audit(session_id: str | None = None, limit: int = Query(200, ge=1, le=500)):
+    def audit(session_id: str | None = None, limit: int = Query(200, ge=1, le=500),
+              x_reviewer_token: str | None = Header(None)):
+        require_reviewer(x_reviewer_token)
         return {"entries": store.audit_entries(session_id, limit), "verify": store.verify_audit()}
 
     @app.get("/api/audit/verify")
     def audit_verify():
         return store.verify_audit()
+
+    @app.get("/api/audit/checkpoint")
+    def audit_checkpoint(x_reviewer_token: str | None = Header(None)):
+        require_reviewer(x_reviewer_token)
+        return store.audit_checkpoint()
+
+    @app.post("/api/ai/transcribe")
+    def transcribe_audio(file: UploadFile = File(...), language: str = Form("hinglish")):
+        need_rate_slot()
+        fn = getattr(ai, "transcribe_audio", None)
+        if not fn or ai.status().get("mode") != "gemini":
+            return JSONResponse({"fallback": "browser", "detail": "Live Gemini API key required"}, status_code=501)
+        data = file.file.read(MAX_AUDIO_UPLOAD + 1)
+        if len(data) > MAX_AUDIO_UPLOAD:
+            raise HTTPException(413, "audio larger than 5 MB")
+        mime = (file.content_type or "audio/webm").split(";")[0].strip().lower()
+        if mime not in AUDIO_MIMES:
+            raise HTTPException(400, f"unsupported audio type: {mime}")
+        res = fn(data, mime, language)
+        if not res:
+            return JSONResponse({"fallback": "browser", "detail": "Transcription failed; use browser speech"}, status_code=501)
+        return res
+
+    @app.post("/api/ai/tts")
+    def synthesize_speech(body: TtsBody):
+        need_rate_slot()
+        text = body.text.strip()
+        if not text:
+            raise HTTPException(400, "empty text")
+        fn = getattr(ai, "synthesize_speech", None)
+        if not fn or ai.status().get("mode") != "gemini":
+            return JSONResponse({"fallback": "browser", "detail": "Live Gemini API key required"}, status_code=501)
+        res = fn(text, body.language)
+        if not res:
+            return JSONResponse({"fallback": "browser", "detail": "TTS failed; use browser speech"}, status_code=501)
+        audio_bytes, mime = res
+        return Response(content=audio_bytes, media_type=mime)
+
+    @app.get("/api/governance")
+    def governance():
+        m = risk_model.get_model()
+        return {
+            "audit_signed": bool(store._signing_key),
+            "audit_checkpoint": store.audit_checkpoint(),
+            "reviewer_auth_enabled": bool(config.REVIEWER_TOKEN),
+            "pii_redaction_enabled": True,
+            "vlm_image_sanitization": True,
+            "dual_consensus_enabled": True,
+            "api_rate_limit_per_min": config.API_RATE_LIMIT_PER_MIN,
+            "gemini_stack": {
+                "extraction_model": config.GEMINI_MODEL,
+                "api": "Interactions API (store=false)",
+                "decision_model": config.GEMINI_DECISION_MODEL,
+                "decision_confidence_min": config.GEMINI_DECISION_CONFIDENCE_MIN,
+                "transcribe_model": config.GEMINI_TRANSCRIBE_MODEL,
+                "tts_model": config.GEMINI_TTS_MODEL,
+            },
+            "ai_status": ai.status(),
+            "risk_model": {
+                "version": risk_model.MODEL_VERSION,
+                "trained_on": "synthetic",
+                "features": risk_model.FEATURES,
+                "monotonic_constraints": risk_model.MONOTONIC,
+                "holdout_r2": round(m.holdout_r2, 3),
+                "n_train": m.n_train,
+                "artifact_sha256": m.artifact_sha256,
+            },
+        }
 
     @app.get("/api/pilot")
     def pilot_report():

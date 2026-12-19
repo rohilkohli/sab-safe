@@ -12,7 +12,7 @@
 <link rel="preload" href="fonts/poppins-devanagari-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="mobile-only">
 <header class="top">
   <div class="brand"><span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#002e6e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>Sab Safe <small>prototype</small></div>
   <nav id="nav">
@@ -23,14 +23,21 @@
     <button data-tab="aichecks">AI checks</button>
   </nav>
   <span class="spacer"></span>
+  <a id="openMobBtn" class="mob-switch-btn" href="/">📱 Mobile App</a>
   <span class="badge syn" title="All merchants, settlements, photos and payments are synthetic"><span class="dot"></span>Synthetic data</span>
   <span id="aiBadge" class="badge off"><span class="dot"></span>checking AI…</span>
 </header>
+
+<div class="mob-bar" id="mobBar">
+  <span class="mob-brand"><span class="mob-logo" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><b>Sab Safe</b> <span id="mobAiBadge" class="badge off"><span class="dot"></span>checking AI…</span></span>
+  <a id="openWebBtn" class="mob-web-btn" href="/?view=web">Open Web App ↗</a>
+</div>
 
 <main>
   <section id="tab-journey">
     <div class="journey">
       <div class="phone" id="phone">
+        <div class="mob-status" aria-hidden="true"><span class="num">9:41</span><span class="mob-island"></span><span class="mob-icons">5G ▮▮▮</span></div>
         <div class="phone-bar">
           <div class="pbl"><span class="avatar sm" id="phoneAv" aria-hidden="true"></span><div><div class="who" id="phoneTitle">Merchant app</div><div class="sub" id="phoneSub"></div></div></div>
           <div class="row"><button class="chip" id="speakBtn" title="Read replies aloud (browser speech)" style="margin:0">🔈 Off</button><button class="chip hide" id="restartBtn" title="Leave Sab Safe and go back to the app home" style="margin:0">✕ Exit</button></div>

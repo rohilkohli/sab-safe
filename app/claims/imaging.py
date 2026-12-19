@@ -93,3 +93,71 @@ def exif_info(data: bytes) -> dict:
 def quality(img: Image.Image) -> dict:
     b, s = mean_brightness(img), sharpness(img)
     return {"brightness": round(b, 1), "sharpness": round(s, 1), "ok": 35 <= b <= 235 and s >= 25}
+
+
+def sanitize_for_vlm(data: bytes) -> tuple[bytes, str]:
+    """Re-encode an uploaded image to a fresh metadata-stripped RGB JPEG before sending to a VLM."""
+    img = load(data)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=88)
+    return buf.getvalue(), "image/jpeg"
+
+
+def multi_dhash(img: Image.Image, size: int = 8) -> dict[str, int]:
+    """Compute perceptual hashes for full frame, horizontal mirror, and center 80% crop."""
+    w, h = img.size
+    dx, dy = max(0, int(w * 0.1)), max(0, int(h * 0.1))
+    crop = img.crop((dx, dy, max(dx + 1, w - dx), max(dy + 1, h - dy)))
+    return {
+        "full": dhash(img, size),
+        "flip": dhash(ImageOps.mirror(img), size),
+        "crop": dhash(crop, size),
+    }
+
+
+_AI_MARKERS = (
+    "midjourney", "stable diffusion", "dall-e", "dalle", "firefly", "comfyui",
+    "automatic1111", "imagen", "flux", "generative ai",
+)
+_EDITORS = (
+    "photoshop", "gimp", "lightroom", "canva", "snapseed", "picsart", "affinity",
+)
+
+
+def detect_software_tamper(data: bytes) -> dict:
+    """Inspect EXIF software tags, PNG text chunks and raw metadata headers for editor or AI-generator signatures."""
+    texts: list[str] = []
+    try:
+        img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+        raw_exif = img.getexif()
+        tags = {ExifTags.TAGS.get(k, k): v for k, v in raw_exif.items()}
+        for k in ("Software", "ProcessingSoftware", "ImageDescription"):
+            if tags.get(k):
+                texts.append(str(tags[k]))
+        for k in ("parameters", "prompt", "Software", "Comment", "workflow"):
+            if img.info.get(k):
+                texts.append(str(img.info[k])[:500])
+    except Exception:  # noqa: BLE001
+        pass
+    joined = " ".join(texts).lower()
+    raw_head = data[:65536].lower()
+    c2pa_present = (b"c2pa" in raw_head) or (b"jumb" in raw_head)
+    ai_match = next((m for m in _AI_MARKERS if m in joined or m.encode("ascii") in raw_head), None)
+    editor_match = next((m for m in _EDITORS if m in joined), None)
+    if ai_match:
+        return {"flagged": True, "editor": ai_match, "ai_marker": True, "c2pa_present": c2pa_present}
+    if editor_match:
+        return {"flagged": True, "editor": editor_match, "ai_marker": False, "c2pa_present": c2pa_present}
+    return {"flagged": False, "editor": None, "ai_marker": False, "c2pa_present": c2pa_present}
+
+
+def ela_score(data: bytes, quality_level: int = 90) -> float:
+    """Lightweight Error Level Analysis ratio (99th percentile diff / (mean diff + 1))."""
+    img = load(data)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=quality_level)
+    recomp = Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
+    a = np.asarray(img, dtype=np.float32)
+    b = np.asarray(recomp, dtype=np.float32)
+    diff = np.max(np.abs(a - b), axis=2)
+    return round(float(np.percentile(diff, 99) / (float(diff.mean()) + 1.0)), 2)

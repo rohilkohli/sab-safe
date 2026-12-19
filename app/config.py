@@ -6,9 +6,29 @@ never picks up an unrelated ANTHROPIC_BASE_URL that another tool may have set.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _load_dotenv(path: Path) -> None:
+    """Load simple KEY=VALUE entries from .env without printing values. Skipped under pytest."""
+    if "pytest" in sys.modules or not path.is_file():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+            v = v[1:-1]
+        if k:
+            os.environ.setdefault(k, v)
+
+
+_load_dotenv(BASE_DIR / ".env")
 DATA_DIR = Path(os.getenv("DS_DATA_DIR", BASE_DIR / "data"))
 UPLOAD_DIR = DATA_DIR / "uploads"
 DB_PATH = DATA_DIR / "sabsafe.db"
@@ -21,9 +41,13 @@ AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").lower()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 ANTHROPIC_URL = os.getenv("DS_ANTHROPIC_URL", "https://api.anthropic.com")
-# Free key: https://aistudio.google.com/apikey . If the free tier returns 429, try GEMINI_MODEL=gemini-3.5-flash-lite
+# Free key: https://aistudio.google.com/apikey
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
+GEMINI_DECISION_MODEL = os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-2")
+GEMINI_TRANSCRIBE_MODEL = os.getenv("GEMINI_TRANSCRIBE_MODEL", "gemini-transcribe-1")
+GEMINI_TTS_MODEL = os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
+GEMINI_DECISION_CONFIDENCE_MIN = float(os.getenv("DS_DECISION_CONFIDENCE_MIN", "0.65"))
 GEMINI_URL = os.getenv("DS_GEMINI_URL", "https://generativelanguage.googleapis.com")
 AI_TIMEOUT_S = float(os.getenv("DS_AI_TIMEOUT_S", "40"))
 
@@ -41,3 +65,8 @@ SURVEYOR_MANDATORY_ABOVE_INR = int(os.getenv("DS_SURVEYOR_MANDATORY_ABOVE_INR", 
 PILOT_PROVE_AT = 0.03
 PILOT_KILL_BELOW = 0.01
 PILOT_MIN_OFFERS = 1000
+
+# Security & governance hardening (all optional for local demo; set in production).
+AUDIT_SIGNING_KEY = os.getenv("DS_AUDIT_SIGNING_KEY", "").strip()
+REVIEWER_TOKEN = os.getenv("DS_REVIEWER_TOKEN", "").strip()
+API_RATE_LIMIT_PER_MIN = int(os.getenv("DS_API_RATE_LIMIT_PER_MIN", "120"))

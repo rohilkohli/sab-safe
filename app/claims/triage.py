@@ -54,19 +54,42 @@ def triage(*, loss_type: str, amount: float, description: str, claim_bytes: byte
     ev: dict = {}
     claim_img = imaging.load(claim_bytes)
     q = imaging.quality(claim_img)
-    h = imaging.dhash(claim_img)
+    mh = imaging.multi_dhash(claim_img)
+    h = mh["full"]
+    claim_hashes = (mh["full"], mh["flip"], mh["crop"])
     ev["quality"] = q
     ev["dhash"] = f"{h:016x}"
+
+    forensics = imaging.detect_software_tamper(claim_bytes)
+    ev["forensics"] = forensics
+    if forensics["ai_marker"]:
+        sigs.append(_sig("ai_generated_marker", "hard",
+                         f"Photo metadata indicates an AI image generator ({forensics['editor']}); a surveyor must verify the premises.",
+                         **forensics))
+    elif forensics["flagged"]:
+        sigs.append(_sig("photo_edited_software", "soft",
+                         f"Photo metadata shows editing software ({forensics['editor']}); please share the original photo.",
+                         **forensics))
+
+    ela = imaging.ela_score(claim_bytes)
+    ev["ela_ratio"] = ela
+    if ela >= 25.0:
+        sigs.append(_sig("ela_anomaly", "soft",
+                         "Compression error levels look uneven across the photo; a human reviewer should check for edits.",
+                         ela_ratio=ela))
 
     if loss_type not in LOSS_TYPES:
         sigs.append(_sig("unknown_loss_type", "soft", f"Loss type '{loss_type}' is not recognised."))
 
-    # 1. Re-used pictures. Near-duplicates of another merchant's photo or of an earlier claim photo are hard flags;
-    #    an exact copy of the onboarding file is a hard flag. A merely similar photo of the same shop is NOT a
-    #    duplicate: it is handled below as "no visible damage".
+    # 1. Re-used pictures. Near-duplicates (including horizontal flips and center crops) of another merchant's photo
+    #    or of an earlier claim photo are hard flags; an exact copy of the onboarding file is a hard flag.
     sha = hashlib.sha256(claim_bytes).hexdigest()
     for kp in known_photos:
-        d = imaging.hamming(h, int(kp["dhash"]))
+        known_hashes = [int(kp["dhash"])]
+        for extra in ("flip_dhash", "crop_dhash"):
+            if kp.get(extra) is not None:
+                known_hashes.append(int(kp[extra]))
+        d = min(imaging.hamming(ch, kh) for ch in claim_hashes for kh in known_hashes)
         if d <= DUP_HAMMING and kp.get("owner") == "other":
             sigs.append(_sig("photo_reused_elsewhere", "hard",
                              "This photo matches one already filed by another merchant.", hamming=d))
@@ -137,7 +160,7 @@ def triage(*, loss_type: str, amount: float, description: str, claim_bytes: byte
         sigs.append(_sig("vision_model_inconclusive", "info", "The vision model could not judge this photo; only the rule-based checks were applied."))
         vlm = None
     if vlm:
-        ev["vlm"] = {k: vlm.get(k) for k in ("source", "model", "summary")}
+        ev["vlm"] = {k: vlm.get(k) for k in ("source", "model", "summary", "calibrated", "damage_severity") if vlm.get(k) is not None}
         bad = [k for k in ("same_premises_as_baseline", "damage_visible", "consistent_with_loss_type", "consistent_with_description")
                if vlm.get(k) is False]
         if bad:

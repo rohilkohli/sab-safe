@@ -51,6 +51,7 @@ class Extraction:
     rejected: list = field(default_factory=list)
     note: str | None = None       # e.g. "gemini_error: http 429, used offline rules"
     proposed: dict = field(default_factory=dict)   # what the reader returned BEFORE validation (for the AI-checks tab; never used for pricing)
+    pii_redacted: dict = field(default_factory=dict)  # counts of identifiers masked before calling a remote LLM
 
 
 class Provider(Protocol):

@@ -12,7 +12,11 @@ def merge_observations(answers: dict, photo: dict | None) -> tuple[dict, list[di
     """Reconcile what the merchant said with what the photo shows. Conservative where they disagree."""
     flags: list[dict] = []
     photo = photo or {}
-    if photo and (photo.get("image_quality_ok") is False or photo.get("is_shop_interior") is False):
+    if photo and photo.get("baseline_reused_elsewhere") is True:
+        flags.append({"code": "baseline_photo_reused",
+                      "text": "This shop photo matches another merchant's photo; photo-based discounts were not applied and a surveyor check is needed."})
+        photo = {}
+    elif photo and (photo.get("image_quality_ok") is False or photo.get("is_shop_interior") is False):
         flags.append({"code": "photo_unusable",
                       "text": "The photo was not usable (too dark or blurry, or not a shop interior); it did not change the price. A clearer photo may lower it."})
         photo = {}

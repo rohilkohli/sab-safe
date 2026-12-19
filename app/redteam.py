@@ -129,6 +129,7 @@ def read_text(ai: Provider, step: str, text: str) -> dict:
     return {"mode": "reader", "step": step, "text": text,
             "reader": {"source": ext.source, "model": ext.model, "latency_ms": ext.latency_ms,
                        "label": status.get("label"), "fell_back_to_rules": fell_back, "note": ext.note},
+            "pii_redacted": ext.pii_redacted,
             **_verdicts(step, dict(ext.proposed)),
             "ack": ({"shown_to_merchant": ext.ack} if ext.ack else {"shown_to_merchant": None}),
             "saved": False, "note": NOTHING_SAVED}

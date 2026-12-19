@@ -24,15 +24,40 @@ const H = {
   yday: { hi: "कल का कलेक्शन", hinglish: "Kal ka collection", en: "Yesterday's collection" },
   settleToday: { hi: "आज बैंक में आएगा", hinglish: "Aaj bank mein aayega", en: "Settles to your bank today" },
   vsWeek: { hi: "पिछले हफ़्ते से", hinglish: "pichhle hafte se", en: "vs last week" },
+  viewAll: { hi: "सभी देखें ›", hinglish: "Sab dekhein ›", en: "View all ›" },
+  recentPay: { hi: "हाल के पेमेंट", hinglish: "Haal ke payments", en: "Recent payments" },
+  qaQr: { hi: "QR दिखाएँ", hinglish: "QR dikhayein", en: "Show QR" },
+  qaSettle: { hi: "सेटलमेंट", hinglish: "Settlement", en: "Settlements" },
+  qaSoundbox: { hi: "Soundbox", hinglish: "Soundbox", en: "Soundbox" },
+  qaCover: { hi: "Sab Safe", hinglish: "Sab Safe", en: "Sab Safe" },
+  sbOnline: { hi: "कनेक्टेड · 94%", hinglish: "Connected · 94%", en: "Connected · 94%" },
   tabHome: { hi: "होम", hinglish: "Home", en: "Home" },
   tabSettle: { hi: "सेटलमेंट", hinglish: "Settlement", en: "Settlements" },
+  tabQr: { hi: "मेरा QR", hinglish: "Mera QR", en: "My QR" },
   tabBima: { hi: "Sab Safe", hinglish: "Sab Safe", en: "Sab Safe" },
-  sbPlay: { hi: "▶ सुनिए: Soundbox पर बीमा का सुझाव", hinglish: "▶ Suniye: Soundbox par bima ka sandesh", en: "▶ Hear a Soundbox offer" },
-  sbPay: { hi: "{n} प्राप्त हुए", hinglish: "{n} prapt hue", en: "{n} received" },
+  qrTitle: { hi: "दुकान QR (डेमो)", hinglish: "Dukaan QR (demo)", en: "Shop QR (demo)" },
+  qrSub: { hi: "ग्राहक किसी भी UPI ऐप से स्कैन कर सकते हैं", hinglish: "Customer kisi bhi UPI app se scan kar sakte hain", en: "Customers can scan with any UPI app" },
+  qrNote: { hi: "यह डेमो QR चित्र है। असली पेमेंट कोड नहीं है।", hinglish: "Yeh demo QR chitra hai. Asli payment code nahi hai.", en: "Demo QR illustration for this prototype. Not a real payment code." },
+  qrShare: { hi: "QR शेयर करें", hinglish: "QR share karein", en: "Share QR" },
+  qrCopied: { hi: "डेमो QR जानकारी कॉपी हो गई", hinglish: "Demo QR jaankari copy ho gayi", en: "Demo QR details copied" },
+  sbPlay: { hi: "▶ सुनिए: दिन के अंत में Soundbox संदेश", hinglish: "▶ Suniye: din ke ant mein Soundbox sandesh", en: "▶ Hear closing-time Soundbox offer" },
+  sbPay: { hi: "आज का कुल कलेक्शन {n} — कल बैंक में आएगा", hinglish: "Aaj ka total collection {n} — kal bank mein aayega", en: "Today's total collection {n} — settles tomorrow" },
   sbNudge: {
     hi: "क्या आपकी दुकान का माल कवर में है? Sab Safe से दो मिनट में देखिए।",
     hinglish: "Kya aapki dukaan ka maal cover mein hai? Sab Safe se do minute mein dekhiye.",
     en: "Is your shop's stock covered? Check in two minutes with Sab Safe.",
+  },
+  snTitleGrow: { hi: "बिक्री इस हफ़्ते {d} बढ़ी है", hinglish: "Bikri is hafte {d} badhi hai", en: "Sales are up {d} this week" },
+  snBodyGrow: {
+    hi: "क्या दुकान का बढ़ा हुआ माल कवर में है? अपने सेटलमेंट से सही कवर देखिए।",
+    hinglish: "Kya dukaan ka badha hua maal cover mein hai? Apne settlement se sahi cover dekhiye.",
+    en: "Is your extra stock covered? Size your cover from your settlements.",
+  },
+  snTitleBase: { hi: "सेटलमेंट से सही कवर", hinglish: "Settlement se sahi cover", en: "Size cover from settlements" },
+  snBodyBase: {
+    hi: "लंबे फ़ॉर्म नहीं। दो मिनट में बोलकर देखिए कि आपके माल का सही कवर कितना होगा।",
+    hinglish: "Lambe form nahi. Do minute mein bolkar dekhiye ki aapke maal ka sahi cover kitna hoga.",
+    en: "No long forms. Check the right cover for your stock by voice in two minutes.",
   },
   sbYes: { hi: "हाँ, दिखाइए", hinglish: "Haan, dikhaiye", en: "Yes, show me" },
   sbLater: { hi: "बाद में", hinglish: "Baad mein", en: "Later" },
@@ -98,8 +123,10 @@ const MOMENTS = [
 const ICON = {
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   list: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h.01"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   speaker: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/>',
 };
 const svg = (name, px = 22) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -129,7 +156,7 @@ function renderStepper() {
 const merchantNow = () => state.merchants.find(m => m.id === state.merchantId) || state.merchants[0];
 function renderHostTabs() {
   const el = $("#hostTabs");
-  const tabs = [["home", "home", "tabHome"], ["settle", "list", "tabSettle"], ["bima", "shield", "tabBima"]];
+  const tabs = [["home", "home", "tabHome"], ["settle", "list", "tabSettle"], ["qr", "qr", "tabQr"], ["bima", "shield", "tabBima"]];
   el.innerHTML = tabs.map(([k, ic, lb]) => `<button class="${state.hostTab === k ? "on" : ""}" data-ht="${k}"${state.hostTab === k ? ' aria-current="page"' : ""}>${svg(ic)}<span>${esc(hs(lb))}</span></button>`).join("");
   $$("button", el).forEach(b => b.onclick = () => { state.hostTab = b.dataset.ht; render(); });
 }
@@ -148,12 +175,17 @@ function renderHost(body) {
   }
   body.scrollTop = 0;
   if (state.hostTab === "settle") return hostSettle(body, d);
+  if (state.hostTab === "qr") return hostQr(body);
   if (state.hostTab === "bima") return hostBima(body);
   return hostHome(body, d);
 }
-async function startJourney() {
+async function startJourney(opts = {}) {
   try {
     if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (opts && opts.voiceOn) {
+      state.speak = true;
+      const sb = $("#speakBtn"); if (sb) sb.textContent = "🔊 On";
+    }
     const s = await api("/sessions", { method: "POST", json: { merchant_id: state.merchantId, language: state.lang } });
     state.s = s; state.chat = []; await refreshAudit(); render();
   } catch (e) { toast(e.message); }
@@ -166,6 +198,7 @@ async function openPolicy(thenClaim) {
   } catch (e) { toast(e.message); }
 }
 function voice(text) {     // explicit action by the person (they tapped play), so it speaks even if the reply read-aloud toggle is off
+  if (typeof playTtsOrBrowser === "function") return playTtsOrBrowser(text, state.lang);
   if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text); u.lang = /[ऀ-ॿ]/.test(text) ? "hi-IN" : "en-IN";
   speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -176,12 +209,25 @@ const dayOf = iso => new Date(iso + "T00:00:00");
 /* ---------------------------------------------------------------- host app: home */
 function collCard(d) {
   const max = Math.max(...d.daily.map(x => x.amount)) || 1, up = d.delta >= 0;
-  return `<div class="coll">
-    <div class="k">${esc(hs("yday"))}</div>
-    <div class="big num" id="collAmt">${inr(d.yesterday)}</div>
-    <div class="cs">${esc(hs("settleToday"))} · <span class="${up ? "up" : "dn"}">${pct(d.delta, 0)} ${esc(hs("vsWeek"))}</span></div>
-    <div class="cbars" role="img" aria-label="${esc(d.daily.map(x => dayOf(x.date).toLocaleDateString(wkLoc(), { weekday: "short" }) + " " + inr(x.amount)).join(", "))}">${d.daily.map(x =>
-      `<span class="cb"><span class="cbt"><i style="height:${Math.max(5, Math.round(x.amount / max * 44))}px"></i></span><em>${esc(dayOf(x.date).toLocaleDateString(wkLoc(), { weekday: "short" }))}</em></span>`).join("")}</div>
+  const p1 = Math.max(20, d.demo_payment || 250);
+  const p2 = Math.max(10, Math.round(p1 * 0.6 / 10) * 10);
+  return `<div class="p4b-hero">
+    <div class="row between">
+      <div class="row" style="gap:7px"><span class="live-dot" aria-hidden="true"></span><span class="p4b-hk">${esc(hs("yday"))}</span></div>
+      <button type="button" class="p4b-link" id="viewAllSet">${esc(hs("viewAll"))}</button>
+    </div>
+    <div class="p4b-amt-row">
+      <div class="p4b-big num" id="collAmt">${inr(d.yesterday)}</div>
+      <span class="p4b-trend ${up ? "up" : "dn"}">${pct(d.delta, 0)} ${esc(hs("vsWeek"))}</span>
+    </div>
+    <div class="p4b-sub">${esc(hs("settleToday"))}</div>
+    <div class="cbars p4b-bars" role="img" aria-label="${esc(d.daily.map(x => dayOf(x.date).toLocaleDateString(wkLoc(), { weekday: "short" }) + " " + inr(x.amount)).join(", "))}">${d.daily.map((x, idx) =>
+      `<span class="cb" style="--i:${idx}"><span class="cbt"><i style="height:${Math.max(5, Math.round(x.amount / max * 44))}px"></i></span><em>${esc(dayOf(x.date).toLocaleDateString(wkLoc(), { weekday: "short" }))}</em></span>`).join("")}</div>
+    <div class="p4b-feed">
+      <div class="p4b-fk"><span>${esc(hs("recentPay"))}</span><span class="tiny muted">synthetic</span></div>
+      <div class="p4b-tx"><span class="p4b-txi">₹</span><div><b>UPI · Customer</b><div class="tiny muted">Just now</div></div><span class="num p4b-txa">+${inr(p1)}</span></div>
+      <div class="p4b-tx"><span class="p4b-txi">₹</span><div><b>UPI · Soundbox</b><div class="tiny muted">18 min ago</div></div><span class="num p4b-txa">+${inr(p2)}</span></div>
+    </div>
   </div>`;
 }
 function ssCard(m, pid) {
@@ -202,20 +248,35 @@ function ssCard(m, pid) {
 function hostHome(body, d) {
   const m = merchantNow(), pid = state.policies[m.id];
   const first = m.owner.split(" ")[0], honor = state.lang === "hi" ? " जी" : state.lang === "hinglish" ? " ji" : "";
-  body.innerHTML = `
-    <div class="greet"><div><div class="muted small">${esc(hs("hello"))}</div><b class="gname">${esc(first + honor)}</b></div>
-      <div class="langs" role="group" aria-label="Language">${[["hi", "हिन्दी"], ["hinglish", "Hinglish"], ["en", "English"]].map(([k, v]) => `<button class="chip ${state.lang === k ? "on" : ""}" data-l="${k}" aria-pressed="${state.lang === k}">${v}</button>`).join("")}</div></div>
-    ${d ? collCard(d) : ""}
-    ${ssCard(m, pid)}
-    <div class="card sbx">
-      <div class="row"><span class="sbi">${svg("speaker", 20)}</span><div style="flex:1"><b>Soundbox</b><div class="muted tiny mono">${esc(m.soundbox_id)}</div></div></div>
-      <button class="btn alt block" id="sbPlay" style="margin-top:10px">${esc(hs("sbPlay"))}</button>
-      <div id="sbVoice" class="voice" aria-live="polite"></div>
-      <div class="tiny muted" style="margin-top:8px">Simulated voice from your browser. A real Soundbox offer would need the merchant's opt-in and the device maker's approval.</div>
+  body.innerHTML = `<div class="p4b-home p4b-stagger">
+    <div class="p4b-top">
+      <div class="greet"><div><div class="p4b-hi">${esc(hs("hello"))}</div><b class="gname">${esc(first + honor)}</b></div>
+        <div class="langs" role="group" aria-label="Language">${[["hi", "हिन्दी"], ["hinglish", "Hinglish"], ["en", "English"]].map(([k, v]) => `<button class="chip ${state.lang === k ? "on" : ""}" data-l="${k}" aria-pressed="${state.lang === k}">${v}</button>`).join("")}</div></div>
     </div>
-    <div class="k" style="margin:8px 2px 6px">${esc(hs("demoShop"))}</div>
-    <div class="shopsw">${state.merchants.map(x => `<button class="swb ${x.id === m.id ? "on" : ""}" data-m="${esc(x.id)}" aria-pressed="${x.id === m.id}" title="${esc(x.name)}"><span class="avatar sm" style="background:${COLORS[x.trade]}">${esc(x.name[0])}</span><span>${esc(x.name.split(" ")[0])}</span></button>`).join("")}</div>
-    <p class="muted tiny" style="margin-top:6px">Demo merchants and numbers are synthetic. This home screen stands in for the host app's own dashboard. Nothing here is a real payments or insurer system.</p>`;
+    <div class="p4b-wrap">
+      ${d ? collCard(d) : ""}
+      <div class="p4b-grid" role="group" aria-label="Quick actions">
+        <button type="button" class="p4b-qa" id="qaQr"><span class="p4b-qai">${svg("qr", 20)}</span><span>${esc(hs("qaQr"))}</span></button>
+        <button type="button" class="p4b-qa" id="qaSet"><span class="p4b-qai">${svg("wallet", 20)}</span><span>${esc(hs("qaSettle"))}</span></button>
+        <button type="button" class="p4b-qa" id="qaSbx"><span class="p4b-qai">${svg("speaker", 20)}</span><span>${esc(hs("qaSoundbox"))}</span></button>
+        <button type="button" class="p4b-qa" id="qaCov"><span class="p4b-qai">${svg("shield", 20)}${pid ? "" : '<i class="p4b-newdot" aria-hidden="true"></i>'}</span><span>${esc(hs("qaCover"))}</span></button>
+      </div>
+      ${ssCard(m, pid)}
+      <div class="card sbx" id="sbxCard">
+        <div class="row between">
+          <div class="row"><span class="sbi">${svg("speaker", 20)}</span><div><b>Soundbox</b><div class="muted tiny mono">${esc(m.soundbox_id)}</div></div></div>
+          <span class="p4b-status"><span class="live-dot" aria-hidden="true"></span>${esc(hs("sbOnline"))}</span>
+        </div>
+        <div class="sb-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <button class="btn alt block" id="sbPlay" style="margin-top:8px">${esc(hs("sbPlay"))}</button>
+        <div id="sbVoice" class="voice" aria-live="polite"></div>
+        <div class="tiny muted" style="margin-top:8px">Simulated voice from your browser. A real Soundbox offer would need the merchant's opt-in and the device maker's approval.</div>
+      </div>
+      <div class="k" style="margin:8px 2px 6px">${esc(hs("demoShop"))}</div>
+      <div class="shopsw">${state.merchants.map(x => `<button class="swb ${x.id === m.id ? "on" : ""}" data-m="${esc(x.id)}" aria-pressed="${x.id === m.id}" title="${esc(x.name)}"><span class="avatar sm" style="background:${COLORS[x.trade]}">${esc(x.name[0])}</span><span>${esc(x.name.split(" ")[0])}</span></button>`).join("")}</div>
+      <p class="muted tiny" style="margin:6px 2px 0">Demo merchants and numbers are synthetic. This home screen stands in for the host app's own dashboard. Nothing here is a real payments or insurer system.</p>
+    </div>
+  </div>`;
   if (d && !state.counted[m.id]) { state.counted[m.id] = true; countUp($("#collAmt", body), 0, d.yesterday); }
   $$("[data-l]", body).forEach(b => b.onclick = () => { state.lang = b.dataset.l; render(); });
   $$(".swb", body).forEach(b => b.onclick = () => {
@@ -223,6 +284,11 @@ function hostHome(body, d) {
     const x = state.merchants.find(y => y.id === b.dataset.m); if (x && x.default_language) state.lang = x.default_language;
     render();
   });
+  const va = $("#viewAllSet", body); if (va) va.onclick = () => { state.hostTab = "settle"; render(); };
+  $("#qaQr", body).onclick = () => { state.hostTab = "qr"; render(); };
+  $("#qaSet", body).onclick = () => { state.hostTab = "settle"; render(); };
+  $("#qaSbx", body).onclick = () => { const c = $("#sbxCard", body); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); playSoundbox(); };
+  $("#qaCov", body).onclick = () => { if (pid) openPolicy(false); else startJourney(); };
   const go = $("#startBtn", body); if (go) go.onclick = startJourney;
   const why = $("#whyBtn", body); if (why) why.onclick = () => { state.hostTab = "bima"; render(); };
   const vp = $("#viewPol", body); if (vp) vp.onclick = () => openPolicy(false);
@@ -233,22 +299,61 @@ function hostHome(body, d) {
 async function playSoundbox() {
   const el = $("#sbVoice");
   if (!el || state.sbBusy) return;
+  const card = $("#sbxCard");
   state.sbBusy = true;
-  const d = state.home[state.merchantId], pay = hs("sbPay").replace("{n}", inr((d && d.demo_payment) || 450)), nudge = hs("sbNudge");
+  if (card) card.classList.add("playing");
+  const d = state.home[state.merchantId], closing = hs("sbPay").replace("{n}", inr((d && d.yesterday) || 12400)), nudge = hs("sbNudge");
   const alive = () => document.body.contains(el);
   el.classList.add("live");
-  el.innerHTML = `<div class="vline">${svg("speaker", 16)}<span>${esc(pay)}</span></div>`;
+  el.innerHTML = `<div class="vline">${svg("speaker", 16)}<span>${esc(closing)}</span></div>`;
   el.scrollIntoView({ block: "nearest", behavior: "smooth" });     // the voice box sits below the button, so bring it into view
-  voice(pay);
+  voice(closing);
   await sleep(2300);
-  if (!alive()) { state.sbBusy = false; return; }
+  if (!alive()) { state.sbBusy = false; if (card) card.classList.remove("playing"); return; }
   el.insertAdjacentHTML("beforeend", `<div class="vline nudge">${svg("shield", 16)}<span>${esc(nudge)}</span></div>
     <div class="vact"><button class="btn sm" id="sbYes">${esc(hs("sbYes"))}</button><button class="chip" id="sbLater" style="margin:0">${esc(hs("sbLater"))}</button></div>`);
   el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   voice(nudge);
   state.sbBusy = false;
-  $("#sbYes", el).onclick = startJourney;
-  $("#sbLater", el).onclick = () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); el.classList.remove("live"); el.innerHTML = ""; };
+  setTimeout(() => { if (card) card.classList.remove("playing"); }, 2600);
+  $("#sbYes", el).onclick = () => { if (card) card.classList.remove("playing"); startJourney({ voiceOn: true }); };
+  $("#sbLater", el).onclick = () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); if (card) card.classList.remove("playing"); el.classList.remove("live"); el.innerHTML = ""; };
+}
+
+/* ---------------------------------------------------------------- host app: shop QR (demo illustration) */
+function demoQrSvg() {
+  const cells = [];
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+    const corner = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
+    if (corner || ((x * 7 + y * 13) % 3 === 0)) cells.push(`<rect x="${14 + x * 12}" y="${14 + y * 12}" width="9" height="9" rx="2" fill="#002970"/>`);
+  }
+  return `<svg class="p4b-qr-svg" viewBox="0 0 136 136" width="168" height="168" role="img" aria-label="Demo QR illustration">
+    <rect x="2" y="2" width="132" height="132" rx="14" fill="#fff" stroke="#dfe8f1" stroke-width="2"/>
+    ${cells.join("")}
+    <circle cx="68" cy="68" r="15" fill="#00baf2"/>
+    <text x="68" y="73" text-anchor="middle" fill="#002970" font-size="14" font-weight="700" font-family="Poppins,sans-serif">₹</text>
+  </svg>`;
+}
+function hostQr(body) {
+  const m = merchantNow(), pid = state.policies[m.id];
+  body.innerHTML = `<div class="p4b-pad p4b-stagger">
+    <div class="card p4b-qr">
+      <div class="k">${esc(hs("qrTitle"))}</div>
+      <h3 style="font-size:20px;margin:4px 0 2px">${esc(m.name)}</h3>
+      <div class="muted small">${esc(m.city)} · <span class="mono">${esc(m.soundbox_id)}</span></div>
+      <div class="p4b-qr-box">${demoQrSvg()}</div>
+      <div class="small" style="color:var(--teal);font-weight:600">${esc(hs("qrSub"))}</div>
+      <div class="tiny muted" style="margin-top:4px">${esc(hs("qrNote"))}</div>
+      <button class="btn alt block" id="shareQr" style="margin-top:14px">${esc(hs("qrShare"))}</button>
+    </div>
+    ${pid ? "" : `<div class="card snudge"><div class="row" style="gap:10px;align-items:flex-start"><span class="ssi">${svg("shield", 18)}</span><div><b>Sab Safe</b><div class="small muted">${esc(hs("ssLine"))}</div></div></div><button class="btn sm block" id="qrCovBtn" style="margin-top:10px">${esc(hs("ssCta"))}</button></div>`}
+  </div>`;
+  $("#shareQr", body).onclick = async () => {
+    const txt = `${m.name} (${m.city}) · ${m.soundbox_id} — Demo QR (Sab Safe prototype)`;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt); } catch { /* ignore */ }
+    toast(hs("qrCopied"));
+  };
+  const qc = $("#qrCovBtn", body); if (qc) qc.onclick = () => startJourney();
 }
 
 /* ---------------------------------------------------------------- host app: settlements */
@@ -259,9 +364,19 @@ function hostSettle(body, d) {
     return `<div class="setl"><div><b>${esc(dt.toLocaleDateString(wkLoc(), { day: "numeric", month: "short" }))}</b><div class="muted tiny">${esc(dt.toLocaleDateString(wkLoc(), { weekday: "long" }))}</div></div>
       <div class="num">${inr(x.amount)}</div><span class="chip ${i === 0 ? "info" : "good"}">${esc(hs(i === 0 ? "arriving" : "settled"))}</span></div>`;
   }).join("");
+  const hasPol = !!state.policies[state.merchantId];
+  const grow = d.delta > 0;
+  const nudgeHtml = hasPol ? "" : `<div class="card snudge">
+    <div class="row" style="align-items:flex-start;gap:10px"><span class="ssi">${svg("shield", 18)}</span>
+      <div style="flex:1"><b>${esc(grow ? hs("snTitleGrow").replace("{d}", pct(d.delta, 0)) : hs("snTitleBase"))}</b>
+        <div class="small muted" style="margin-top:2px">${esc(hs(grow ? "snBodyGrow" : "snBodyBase"))}</div></div></div>
+    <button class="btn sm block" id="setNudgeBtn" style="margin-top:10px">${esc(hs("ssCta"))}</button>
+  </div>`;
   body.innerHTML = `<div class="card"><h3>${esc(hs("setTitle"))}</h3>${rows}
       <div class="tiny muted" style="margin-top:8px">Settled to the bank the next day, as in the host app's help pages (${srcLink("settle")}). Synthetic numbers.</div></div>
+    ${nudgeHtml}
     <div class="card trustc"><div class="row" style="align-items:flex-start;gap:10px"><span class="ssi">${svg("shield", 18)}</span><div>${esc(hs("setTrust"))}</div></div></div>`;
+  const sn = $("#setNudgeBtn", body); if (sn) sn.onclick = () => startJourney();
 }
 
 /* ---------------------------------------------------------------- host app: Sab Safe hub (problem first) */
