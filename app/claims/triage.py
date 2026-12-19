@@ -32,6 +32,20 @@ def _sig(code: str, severity: str, text: str, **evidence) -> dict:
     return {"code": code, "severity": severity, "text": text, "evidence": evidence}
 
 
+def _inr(n: float) -> str:
+    """Indian digit grouping for reasons shown to merchants and reviewers: 100000 -> 1,00,000."""
+    s = str(int(n))
+    if len(s) <= 3:
+        return s
+    head, tail, groups = s[:-3], s[-3:], []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        groups.insert(0, head)
+    return ",".join(groups + [tail])
+
+
 def triage(*, loss_type: str, amount: float, description: str, claim_bytes: bytes, baseline_bytes: bytes | None,
            policy: dict, known_photos: list[dict], vlm: dict | None, now: dt.datetime | None = None) -> dict:
     """known_photos: [{owner: 'same'|'other', kind, dhash(int), sha256}] stored photos to compare against."""
@@ -157,21 +171,23 @@ def triage(*, loss_type: str, amount: float, description: str, claim_bytes: byte
                          "damage_not_visible": "Please send a closer photo showing the damage.",
                          "early_claim": "Please share how and when the loss was discovered."}.get(code, "Please share more detail about the loss."))
     elif amount <= config.FAST_TRACK_LIMIT_INR:
-        route, reason = "fast_track", f"Evidence is clean and the amount is within INR {config.FAST_TRACK_LIMIT_INR:,}. Recommend same-day assessment."
+        route, reason = "fast_track", f"Evidence is clean and the amount is within INR {_inr(config.FAST_TRACK_LIMIT_INR)}. Recommend same-day assessment."
     else:
-        route, reason = "surveyor", (f"Evidence is clean but the amount is above the INR {config.FAST_TRACK_LIMIT_INR:,} fast-track limit. "
-                                     f"A licensed surveyor is not legally required below INR {config.SURVEYOR_MANDATORY_ABOVE_INR:,}, "
+        route, reason = "surveyor", (f"Evidence is clean but the amount is above the INR {_inr(config.FAST_TRACK_LIMIT_INR)} fast-track limit. "
+                                     f"A licensed surveyor is not legally required below INR {_inr(config.SURVEYOR_MANDATORY_ABOVE_INR)}, "
                                      "so the insurer's claims officer can review the AI evidence pack.")
 
     # Law, not preference: above the statutory line a licensed surveyor must assess the loss (Insurance Act s.64UM).
     # The AI cannot lower this bar. It still prepares the evidence file, and any info requests above stay attached.
     surveyor_mandatory = amount > config.SURVEYOR_MANDATORY_ABOVE_INR
-    if surveyor_mandatory and route != "surveyor":
+    if surveyor_mandatory:
+        said = (f"The amount is above INR {_inr(config.SURVEYOR_MANDATORY_ABOVE_INR)}, so a licensed surveyor is required "
+                "(Insurance Act s.64UM). The AI only prepares the file.")
+        # Keep the evidence reason when there is one (flags, missing info). Drop the "claims officer can review" line:
+        # it only applies below the statutory line, so keeping it would contradict the sentence above.
+        clean_over_limit = not hard and len(soft) == 0
+        reason = said if clean_over_limit else f"{said} {reason}"
         route = "surveyor"
-        reason = (f"The amount is above INR {config.SURVEYOR_MANDATORY_ABOVE_INR:,}, so a licensed surveyor is required "
-                  f"(Insurance Act s.64UM). {reason}")
-    elif surveyor_mandatory:
-        reason = f"A licensed surveyor is required above INR {config.SURVEYOR_MANDATORY_ABOVE_INR:,} (Insurance Act s.64UM). {reason}"
 
     return {"route": route, "reason": reason, "signals": sigs, "evidence": ev, "requests": requests,
             "fast_track_limit_inr": config.FAST_TRACK_LIMIT_INR,

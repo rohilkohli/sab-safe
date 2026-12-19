@@ -135,6 +135,22 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--teal-soft);borde
 .pipe span{background:var(--hood-2);border:1px solid #244643;border-radius:8px;padding:3px 9px;font-size:12px}
 .pipe i{color:var(--hood-mut);font-style:normal}
 .pipe .code{border-color:#3d7a6f;color:var(--mint)}
+/* live pipeline: a step lights up when the session has actually used it */
+.pipe span{transition:background .3s,border-color .3s,color .3s}
+.pipe span.idle{opacity:.5}
+.pipe span.lit{background:#173225;border-color:#2c6a45;color:#9ae6b4}
+.pipe span.warn{background:#3a2c12;border-color:#7a5a1c;color:#fbd38d}
+.pipe span.wait{border-style:dashed;border-color:#6bb5ff;color:#bcdcff}
+.pipe span.fresh{animation:lite 1.1s ease 2}
+.pipe span b{font-weight:700;margin-left:5px}
+@keyframes lite{50%{box-shadow:0 0 0 5px rgba(154,230,180,.28)}}
+/* honest scoreboard on the policy screen */
+.score{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
+.score div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}
+.score b{display:block;font-size:17px;line-height:1.2}
+.score span{font-size:10.5px;color:var(--muted);line-height:1.25;display:block}
+/* reviewer: claim photo, onboarding photo and the change map side by side */
+.photos.three{grid-template-columns:1fr 1fr 1fr;max-width:860px}
 .ev{border-left:3px solid #2c524d;background:var(--hood-2);border-radius:0 12px 12px 0;padding:9px 11px;margin:8px 0;font-size:13px}
 .ev.new{animation:in .45s ease}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}

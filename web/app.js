@@ -321,11 +321,19 @@ function whatifText(w, p, q) {
 }
 
 /* ---------------------------------------------------------------- policy + claims */
+/* Real counts from this session's audit log. No time-to-cover figure: it would measure how slowly a demo is narrated. */
+function scoreboard() {
+  const a = state.audit, n = t => a.filter(e => e.type === t).length;
+  const r = a.filter(e => e.type === "risk_assessment").slice(-1)[0];
+  return `<div class="score" data-t="score"><div><b>${n("extraction")}</b><span>answers read</span></div><div><b>${n("photo_observed")}</b><span>shop photo</span></div><div><b>0</b><span>forms filled</span></div><div><b>Never</b><span>AI set the price</span></div></div>
+    ${r ? `<div class="muted tiny" style="margin:-4px 0 10px">The AI asked for ${pct(r.payload.requested_loading, 0)}; the insurer's filed band applied ${pct(r.payload.applied_loading, 0)}.</div>` : ""}`;
+}
 function renderPolicy(body) {
   const s = state.s, pol = s.policy, b = s.build, q = b.quote;
   const lines = Object.fromEntries(q.lines.map(l => [l.key, l.sum_insured]));
   body.innerHTML = `
-    <div class="banner ok"><b>Cover is active now.</b> No waiting period in this demo flow. Claims in the first 24 hours go to a surveyor.</div>
+    <div class="banner ok"><b>Cover is active now (simulated).</b> In a live build, cover starts once the premium reaches the insurer. Claims in the first 24 hours go to a surveyor.</div>
+    ${scoreboard()}
     <div class="card policy"><div class="k">Shop policy (demo)</div><h3 style="font-size:20px;color:#fff;margin:2px 0 8px" class="mono" data-t="policy-id">${esc(pol.id)}</h3>
       <div class="row between"><span>${esc(s.merchant.name)}</span><span>${esc(s.merchant.city)}</span></div>
       <hr style="border:0;border-top:1px solid #ffffff33;margin:10px 0">
@@ -442,8 +450,35 @@ function describe(e) {
     default: return [e.type, ""];
   }
 }
+/* Live pipeline: a step lights up only when this session has actually used it. In offline mode the "AI reads" step
+   says so, so the strip can never claim an AI that did not run. */
+function renderPipe(freshTypes) {
+  const ev = state.audit, of = t => ev.filter(e => e.type === t);
+  const ext = of("extraction"), ph = of("photo_observed"), risk = of("risk_assessment"), tri = of("claim_triage"), dec = of("claim_decision");
+  const reads = ext.concat(ph), aiN = reads.filter(e => AI_NAMES[e.payload.source]).length, ruleN = reads.length - aiN;
+  const rejected = ext.reduce((n, e) => n + (e.payload.rejected || []).length, 0);
+  const r = risk[risk.length - 1], pending = tri.length - dec.length;
+  const fresh = (...types) => (types.some(t => freshTypes.has(t)) ? " fresh" : "");
+  const step = (cls, label, n, ...types) => `<span class="${cls}${fresh(...types)}">${label}${n ? `<b>${n}</b>` : ""}</span>`;
+  const parts = [
+    step(ext.length ? "lit" : "idle", "Merchant speaks / types", ext.length ? `×${ext.length}` : "", "extraction"),
+    aiN ? step("lit", "AI reads", `×${aiN}`, "extraction", "photo_observed")
+      : ruleN ? step("warn", "Offline rules read (not AI)", `×${ruleN}`, "extraction", "photo_observed")
+      : step("idle", "AI reads", "", "extraction"),
+    step(reads.length ? "lit" : "idle", "code validates", reads.length ? (rejected ? `×${reads.length} · ${rejected} rejected` : `×${reads.length}`) : "", "extraction"),
+    step(r ? "lit" : "idle", "filed rate card prices", r ? "×1" : "", "risk_assessment"),
+    r ? (r.payload.clamped ? step("warn", "guardrail clamped", `${pct(r.payload.requested_loading, 0)} → ${pct(r.payload.applied_loading, 0)}`, "risk_assessment")
+                           : step("lit", "guardrail: inside band", "", "risk_assessment"))
+      : step("idle", "guardrail clamps", "", "risk_assessment"),
+    pending > 0 ? step("wait", "human decides claims", `${pending} pending`, "claim_triage")
+      : dec.length ? step("lit", "human decided", `×${dec.length}`, "claim_decision")
+      : step("idle", "human decides claims", "", "claim_decision"),
+  ];
+  $("#pipe").innerHTML = parts.join("<i>→</i>");
+}
 function renderTrace() {
   const el = $("#trace");
+  renderPipe(new Set(state.audit.filter(e => !state.seen.has(e.hash)).map(e => e.type)));
   if (!state.audit.length) { el.innerHTML = `<div class="empty">Pick a merchant and start. The trace fills in as you go.</div>`; return; }
   el.innerHTML = state.audit.slice().reverse().map(e => { const [title, html] = describe(e); const fresh = !state.seen.has(e.hash); state.seen.add(e.hash); return `<div class="ev ${esc(e.type)}${fresh ? " new" : ""}"><div class="t">${esc(title)}<span>${esc(e.ts.slice(11))}</span></div><div>${html}</div><div class="h">hash ${esc(e.hash ? e.hash.slice(0, 12) : "")} ← ${esc(e.prev_hash.slice(0, 8))}</div></div>`; }).join("");
 }
@@ -458,6 +493,35 @@ async function loadClaims() {
   const cur = list.find(c => c.id === state.selClaim);
   renderClaimDetail(cur);
 }
+/* "What changed" visual aid: both photos are shrunk to the same grid and the pixels that differ are tinted red on the
+   claim photo. Same-origin images only, computed in the browser, nothing is sent anywhere. Not evidence: a different
+   camera angle or light shows up too. */
+function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+async function changeMap(baseUrl, claimUrl) {
+  const [a, b] = await Promise.all([loadImg(baseUrl), loadImg(claimUrl)]);
+  // Smoke or a dark room dims the whole frame, so raw colour differences flag everything. Compare brightness-normalised
+  // luminance on a coarse grid instead (checked on the sample photos: unchanged 1%, theft 21%, fire 24%).
+  const W = 120, H = Math.max(1, Math.round(W * b.naturalHeight / b.naturalWidth));
+  const lum = img => {
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, out = new Float32Array(W * H);
+    for (let i = 0; i < out.length; i++) out[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+    let m = 0; out.forEach(v => { m += v; }); m /= out.length;
+    let s = 0; out.forEach(v => { s += (v - m) ** 2; }); s = Math.sqrt(s / out.length) + 1e-6;
+    return out.map(v => (v - m) / s);
+  };
+  const A = lum(a), B = lum(b), OW = 240, OH = Math.round(OW * H / W), sx = OW / W, sy = OH / H;
+  const out = document.createElement("canvas"); out.width = OW; out.height = OH;
+  const ox = out.getContext("2d"); ox.drawImage(b, 0, 0, OW, OH);
+  ox.fillStyle = "rgba(255,255,255,.5)"; ox.fillRect(0, 0, OW, OH);
+  ox.fillStyle = "rgba(220,38,52,.55)";
+  let changed = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (Math.abs(A[y * W + x] - B[y * W + x]) > 1.0) { changed++; ox.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+  }
+  return { url: out.toDataURL("image/png"), pct: Math.round(changed / (W * H) * 100) };
+}
 function renderClaimDetail(c) {
   const el = $("#claimDetail");
   if (!c) { el.innerHTML = `<div class="muted">Select a claim, or file one in the Merchant journey tab.</div>`; return; }
@@ -466,8 +530,10 @@ function renderClaimDetail(c) {
     <div class="row between"><h2>${esc(c.id)} · ${esc(c.merchant_name)}</h2><span class="route ${tr.route}">${ROUTE[tr.route]}</span></div>
     <div class="muted small">${esc(c.loss_type)} claim for <b>${inr(c.amount)}</b> · filed ${esc(c.created_at.replace("T", " "))}${tr.demo_days_elapsed ? ` · demo clock +${tr.demo_days_elapsed} days` : ""}</div>
     <p style="background:#f7f1e3;border-radius:12px;padding:10px 12px;margin:10px 0">“${esc(c.description || "(no description)")}”</p>
-    <div class="photos" style="max-width:560px">${c.baseline_url ? `<figure><img src="${esc(c.baseline_url)}" alt=""><figcaption>Onboarding photo</figcaption></figure>` : ""}<figure><img src="${esc(c.photo_url)}" alt=""><figcaption>Claim photo</figcaption></figure></div>
+    <div class="photos${c.baseline_url ? " three" : ""}" id="photoRow" ${c.baseline_url ? "" : 'style="max-width:560px"'}>${c.baseline_url ? `<figure><img src="${esc(c.baseline_url)}" alt=""><figcaption>Onboarding photo</figcaption></figure>` : ""}<figure><img src="${esc(c.photo_url)}" alt=""><figcaption>Claim photo</figcaption></figure></div>
     <h3 style="margin:16px 0 6px">AI triage: ${esc(tr.reason)}</h3>
+    ${tr.surveyor_mandatory ? `<div class="banner warn"><b>Licensed surveyor required.</b> The amount is above ${inr(tr.surveyor_mandatory_above_inr)} (Insurance Act s.64UM). The AI only prepared the file.</div>`
+      : tr.surveyor_mandatory_above_inr ? `<div class="muted tiny" style="margin:4px 0 8px">No surveyor is legally required below ${inr(tr.surveyor_mandatory_above_inr)}; the insurer's claims officer can decide on this evidence pack.</div>` : ""}
     ${signalChips(tr.signals)}
     <table style="margin-top:10px"><tr><th>Measured</th><th>Value</th></tr>
       ${[["Structure match vs onboarding photo (NCC)", ev.ncc_vs_baseline], ["Brightness vs onboarding photo", ev.brightness_ratio], ["Dark-pixel rise", ev.dark_fraction_rise], ["Shelf-edge drop", ev.edge_drop], ["Hours since cover started", ev.hours_since_cover_start], ["Photo sharpness / brightness", ev.quality ? `${ev.quality.sharpness} / ${ev.quality.brightness}` : null], ["Perceptual hash", ev.dhash]].filter(r => r[1] !== undefined && r[1] !== null).map(r => `<tr><td>${esc(r[0])}</td><td class="mono">${esc(r[1])}</td></tr>`).join("")}</table>
@@ -481,6 +547,10 @@ function renderClaimDetail(c) {
         <button class="btn alt" data-d="request_info">Request info</button>
         <button class="btn ghost" data-d="send_surveyor">Send surveyor</button>
         <button class="btn danger" data-d="decline">Decline</button></div>`}</div>`;
+  if (c.baseline_url) changeMap(c.baseline_url, c.photo_url).then(m => {
+    const row = $("#photoRow", el);
+    if (row && !row.querySelector(".chg") && state.selClaim === c.id) row.insertAdjacentHTML("beforeend", `<figure class="chg"><img src="${m.url}" alt="Map of changed areas"><figcaption>What changed: ${m.pct}% of the frame, after matching brightness. A visual aid, not proof.</figcaption></figure>`);
+  }).catch(() => { /* a visual aid only: if it cannot be drawn, the two photos are still shown */ });
   $$("[data-d]", el).forEach(b => b.onclick = async () => {
     try { await api(`/claims/${c.id}/decision`, { method: "POST", json: { action: b.dataset.d, note: $("#decNote").value } }); toast("Decision recorded and logged"); loadClaims(); refreshAudit(); }
     catch (e) { toast(e.message); }

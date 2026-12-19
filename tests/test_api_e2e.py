@@ -241,6 +241,8 @@ def test_surveyor_is_mandatory_above_the_statutory_line_and_never_below_it(clien
     big = claim(client, pid, f"{MID}_theft", loss="theft", amount=240000, desc="Shutter lock broken, stock stolen overnight")
     assert big["triage"]["surveyor_mandatory"] is True and big["triage"]["route"] == "surveyor"
     assert "s.64UM" in big["triage"]["reason"] and big["triage"]["auto_reject"] is False and big["triage"]["human_review_required"]
+    # the reason must not say "required" and "not required" in the same breath, and uses Indian digit grouping
+    assert "not legally required" not in big["triage"]["reason"] and "INR 1,00,000" in big["triage"]["reason"]
     # the line is a setting, because insurers state it differently for fire (INR 1 lakh vs INR 50,000)
     monkeypatch.setattr(config, "SURVEYOR_MANDATORY_ABOVE_INR", 50000)
     again = claim(client, pid, "blurry_claim", amount=60000)
